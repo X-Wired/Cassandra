@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cassandra Backend"
+  short_description: "Build Cassandra Rust use cases and native adapters"
+policy:
+  allow_implicit_invocation: true

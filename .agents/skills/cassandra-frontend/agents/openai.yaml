@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cassandra Frontend"
+  short_description: "Build Cassandra React features and typed Tauri IPC"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "recorded_date": "2026-10-15",
+  "platform": "Windows x64",
+  "rust_version": "1.96.1",
+  "polars_version": "0.55.2",
+  "profile": "release",
+  "executable_sha256": "a1ca942fd119b82e564bdf3686cd89d11ea225b43304f9edf0bc53a7e717bc62",
+  "command": "python tools/benchmark_backend.py --executable target/release/cassandra.exe --profile release --work-dir target/backend-benchmarks-release",
+  "fixture": {
+    "format": "CSV",
+    "row_bytes": 1024,
+    "distinct_ids": 10007,
+    "amount_pattern": "id % 1000",
+    "payload": "repeated x"
+  },
+  "resource_settings": {
+    "POLARS_MAX_THREADS": 4,
+    "CASSANDRA_MEMORY_MB": 1024,
+    "POLARS_OOC_MEMORY_BUDGET_MB": 1024
+  },
+  "notes": [
+    "Peak working set of each child process measured with GetProcessMemoryInfo.",
+    "Workspace bytes exclude Polars spill and output staging.",
+    "All output Parquet row counts were independently queried after writing.",
+    "Winsor bounds verified against an independent exact fixture histogram.",
+    "The pipeline intentionally deduplicates to 10007 IDs.",
+    "Synthetic repetitive CSV data; these measurements are not universal performance guarantees.",
+    "Generated input/output fixtures were removed after verification."
+  ],
+  "runs": [
+    {
+      "input_bytes": 1200000025,
+      "input_rows": 1171875,
+      "conversion": {
+        "label": "conversion",
+        "wall_seconds": 24.563,
+        "peak_working_set_bytes": 193421312,
+        "peak_workspace_bytes": 19524726,
+        "external_sort_runs": 0,
+        "external_sort_bytes": 0,
+        "rows_written": 1171875,
+        "result_rows": null,
+        "execution_mode": "chunked",
+        "status": "succeeded",
+        "polars_threads": 4,
+        "memory_budget_mb": 1024,
+        "profile": "release",
+        "report_file": "backend-benchmark-reports/1200000025.conversion.run.json",
+        "verified_rows": 1171875
+      },
+      "pipeline": {
+        "label": "pipeline",
+        "wall_seconds": 48.495,
+        "peak_working_set_bytes": 197562368,
+        "peak_workspace_bytes": 110764698,
+        "external_sort_runs": 56,
+        "external_sort_bytes": 81349718,
+        "rows_written": 10007,
+        "result_rows": 10007,
+        "execution_mode": "chunked",
+        "status": "succeeded",
+        "polars_threads": 4,
+        "memory_budget_mb": 1024,
+        "profile": "release",
+        "report_file": "backend-benchmark-reports/1200000025.pipeline.run.json",
+        "verified_rows": 10007,
+        "verified_winsor_bounds": {
+          "lower": 249.0,
+          "upper": 749.0
+        }
+      }
+    },
+    {
+      "input_bytes": 5000000537,
+      "input_rows": 4882813,
+      "conversion": {
+        "label": "conversion",
+        "wall_seconds": 99.12,
+        "peak_working_set_bytes": 719183872,
+        "peak_workspace_bytes": 81097875,
+        "external_sort_runs": 0,
+        "external_sort_bytes": 0,
+        "rows_written": 4882813,
+        "result_rows": null,
+        "execution_mode": "chunked",
+        "status": "succeeded",
+        "polars_threads": 4,
+        "memory_budget_mb": 1024,
+        "profile": "release",
+        "report_file": "backend-benchmark-reports/5000000537.conversion.run.json",
+        "verified_rows": 4882813
+      },
+      "pipeline": {
+        "label": "pipeline",
+        "wall_seconds": 188.087,
+        "peak_working_set_bytes": 722296832,
+        "peak_workspace_bytes": 460482526,
+        "external_sort_runs": 227,
+        "external_sort_bytes": 337404440,
+        "rows_written": 10007,
+        "result_rows": 10007,
+        "execution_mode": "chunked",
+        "status": "succeeded",
+        "polars_threads": 4,
+        "memory_budget_mb": 1024,
+        "profile": "release",
+        "report_file": "backend-benchmark-reports/5000000537.pipeline.run.json",
+        "verified_rows": 10007,
+        "verified_winsor_bounds": {
+          "lower": 249.0,
+          "upper": 749.0
+        }
+      }
+    }
+  ]
+}

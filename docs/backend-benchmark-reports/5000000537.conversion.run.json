@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "run_id": "9492-1792086683288305100-2",
+  "workflow": "conversion",
+  "cassandra_version": "0.1.0",
+  "polars_version": "0.55.2",
+  "started_unix_ms": 1792086683288,
+  "duration_ms": 98925,
+  "status": "succeeded",
+  "options": {
+    "mode": "auto",
+    "batch_rows": 65536,
+    "temp_dir": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-824ca1d95dae426ea8ccb35749ec2700\\temp",
+    "row_limit": null
+  },
+  "configuration": {
+    "kind": "conversion",
+    "request": {
+      "input": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-824ca1d95dae426ea8ccb35749ec2700\\input.csv",
+      "output": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-824ca1d95dae426ea8ccb35749ec2700\\converted.parquet",
+      "target": "parquet",
+      "compression": "zstd",
+      "partition_by": []
+    }
+  },
+  "plan": {
+    "sources": [
+      {
+        "path": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-824ca1d95dae426ea8ccb35749ec2700\\input.csv",
+        "bytes": 5000000537,
+        "modified_nanos": 1792086683213103600
+      }
+    ],
+    "input_bytes": 5000000537,
+    "estimated_expanded_bytes": 5000000537,
+    "resolved_mode": "chunked",
+    "batch_rows": 65536,
+    "global_operations": [],
+    "additional_passes": 0,
+    "uses_temporary_files": true,
+    "warnings": [
+      "Memory and temporary budgets are operational limits, not OS isolation. Fingerprints use size and mtime, not content hashes."
+    ]
+  },
+  "outputs": [
+    "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-824ca1d95dae426ea8ccb35749ec2700\\converted.parquet"
+  ],
+  "rows_written": 4882813,
+  "stages": [
+    {
+      "name": "workflow_total",
+      "duration_ms": 98925
+    }
+  ],
+  "warnings": [],
+  "error": null,
+  "quality": null,
+  "peak_workspace_bytes": 81097875,
+  "external_sort_runs": 0,
+  "external_sort_bytes": 0,
+  "sampling": null,
+  "result_rows": null,
+  "result_schema": []
+}

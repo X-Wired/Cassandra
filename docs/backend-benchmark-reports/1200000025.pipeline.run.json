@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "run_id": "12024-1792086631378722300-2",
+  "workflow": "pipeline",
+  "cassandra_version": "0.1.0",
+  "polars_version": "0.55.2",
+  "started_unix_ms": 1792086631378,
+  "duration_ms": 48425,
+  "status": "succeeded",
+  "options": {
+    "mode": "auto",
+    "batch_rows": 65536,
+    "temp_dir": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-ffba5d196cd542c6bc230727b2e59111\\temp",
+    "row_limit": null
+  },
+  "configuration": {
+    "kind": "pipeline",
+    "config": {
+      "name": "",
+      "sources": [
+        {
+          "name": "data",
+          "path": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-ffba5d196cd542c6bc230727b2e59111\\input.csv"
+        }
+      ],
+      "joins": [],
+      "transformations": [
+        {
+          "action": "impute",
+          "column": "amount",
+          "strategy": "median",
+          "value": null
+        },
+        {
+          "action": "winsorize",
+          "column": "amount",
+          "lower": 0.25,
+          "upper": 0.75
+        },
+        {
+          "action": "drop_duplicates",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "sink": {
+        "path": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-ffba5d196cd542c6bc230727b2e59111\\pipeline.parquet",
+        "compression": "zstd",
+        "partition_by": []
+      },
+      "quality": {
+        "contract": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-ffba5d196cd542c6bc230727b2e59111\\contract.yaml",
+        "mode": "enforce"
+      }
+    }
+  },
+  "plan": {
+    "sources": [
+      {
+        "path": "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-ffba5d196cd542c6bc230727b2e59111\\input.csv",
+        "bytes": 1200000025,
+        "modified_nanos": 1792086606669919900
+      }
+    ],
+    "input_bytes": 1200000025,
+    "estimated_expanded_bytes": 1200000025,
+    "resolved_mode": "chunked",
+    "batch_rows": 65536,
+    "global_operations": [
+      "impute_median",
+      "winsorize",
+      "deduplicate"
+    ],
+    "additional_passes": 6,
+    "uses_temporary_files": true,
+    "warnings": [
+      "Memory and temporary budgets are operational limits, not OS isolation. Fingerprints use size and mtime, not content hashes."
+    ]
+  },
+  "outputs": [
+    "D:\\Codespace\\Cassandra\\target\\backend-benchmarks-release\\owned-ffba5d196cd542c6bc230727b2e59111\\pipeline.parquet"
+  ],
+  "rows_written": 10007,
+  "stages": [
+    {
+      "name": "transform",
+      "duration_ms": 48363
+    },
+    {
+      "name": "workflow_total",
+      "duration_ms": 48425
+    }
+  ],
+  "warnings": [],
+  "error": null,
+  "quality": {
+    "all_passed": true,
+    "total_rules": 2,
+    "passed_rules": 2,
+    "failed_rules": 0,
+    "results": [
+      {
+        "rule": "unique",
+        "column": "id",
+        "passed": true,
+        "violation_count": 0,
+        "details": "passed"
+      },
+      {
+        "rule": "row_count",
+        "column": "",
+        "passed": true,
+        "violation_count": 0,
+        "details": "passed"
+      }
+    ],
+    "schema_drift": null
+  },
+  "peak_workspace_bytes": 110764698,
+  "external_sort_runs": 56,
+  "external_sort_bytes": 81349718,
+  "sampling": {
+    "seed": 42,
+    "sampled_rows": 10007,
+    "total_rows": 10007,
+    "max_rows": 50000,
+    "max_bytes": 67108864
+  },
+  "result_rows": 10007,
+  "result_schema": [
+    [
+      "id",
+      "Int64"
+    ],
+    [
+      "amount",
+      "Int64"
+    ],
+    [
+      "region",
+      "String"
+    ],
+    [
+      "payload",
+      "String"
+    ]
+  ]
+}

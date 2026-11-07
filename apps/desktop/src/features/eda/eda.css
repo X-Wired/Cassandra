@@ -1,0 +1,1035 @@
+/* Overview has four cards; Explore gives two plot cards the full remaining height. */
+.eda-shell {
+  height: var(--workbench-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+.eda-shell .sidebar {
+  height: var(--workbench-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+.eda-shell .main-area {
+  display: flex;
+  flex-direction: column;
+  height: var(--workbench-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+.eda-shell .topbar {
+  flex: 0 0 57px;
+}
+.eda-shell .eda-page-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 18px;
+  overflow: hidden;
+}
+.eda-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.eda-workspace .eda-toolbar {
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.eda-source {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eda-source .eyebrow {
+  font-size: 8px;
+}
+.eda-source > strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-workspace .eda-source select {
+  width: min(100%, 380px);
+  padding: 2px 24px 2px 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.eda-toolbar-actions,
+.eda-job-indicator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.eda-toolbar-actions {
+  flex: 0 0 auto;
+}
+.eda-job-indicator {
+  font-size: 10px;
+  color: var(--muted);
+  max-width: 230px;
+}
+.eda-job-indicator > span:nth-child(2) {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-job-indicator button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--panel);
+  font-size: 10px;
+}
+.eda-workspace .eda-section-tabs {
+  flex: 0 0 38px;
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.eda-section-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  padding: 0 16px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.eda-section-tabs button span {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--faint);
+}
+.eda-section-tabs button.active {
+  color: #d3c9ff;
+}
+.eda-section-tabs button.active::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  background: var(--purple);
+}
+.eda-workspace .eda-dashboard {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.eda-workspace .eda-explore-dashboard {
+  grid-template-rows: minmax(0, 1fr);
+}
+.eda-expanded-plot {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.eda-density-empty {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.eda-density-empty .eda-card-empty {
+  flex: 0 1 auto;
+}
+.eda-coverage {
+  flex: 0 0 120px;
+}
+.eda-plot-svg {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+.eda-plot-axes line {
+  stroke: #35333f;
+  stroke-width: 0.7;
+}
+.eda-plot-axes text,
+.eda-plot-label {
+  fill: #aaa4bb;
+  font: 10px var(--mono);
+}
+.eda-plot-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 0 0 auto;
+  gap: 5px 12px;
+}
+.eda-plot-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #c5bed8;
+  font-size: 10px;
+}
+.eda-plot-legend i {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.eda-plot-legend small {
+  margin-left: auto;
+  font: 8px var(--mono);
+  color: var(--muted);
+}
+.eda-plot-matrices {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+}
+.eda-plot-matrices > :only-child {
+  grid-column: 1 / -1;
+}
+.eda-mini-matrix,
+.eda-mini-pairplot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 5px;
+}
+.eda-mini-matrix > strong,
+.eda-mini-pairplot > strong {
+  flex: 0 0 auto;
+  max-width: 100%;
+  color: #b4a7d8;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-mini-matrix > svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.eda-mini-pairplot > .panel-heading {
+  display: none;
+}
+.eda-mini-pairplot .scatter-matrix {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+.eda-mini-pairplot .scatter-cell {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.eda-mini-pairplot .scatter-cell svg {
+  max-height: 100%;
+}
+.eda-catalog-warnings {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 27px;
+  padding: 5px 8px;
+  border: 1px solid #5b4933;
+  border-radius: 6px;
+  color: #e6bc88;
+}
+.eda-catalog-warnings > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-catalog-overview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.eda-catalog-overview h2,
+.eda-catalog-overview p {
+  margin: 0;
+}
+.eda-catalog-overview h2 {
+  font-size: 15px;
+}
+.eda-catalog-overview p {
+  color: var(--muted);
+  font-size: 11px;
+}
+.eda-explore-dashboard .eda-controls {
+  flex-wrap: wrap;
+}
+.eda-explore-dashboard .eda-controls .eda-select {
+  flex: 1 1 110px;
+}
+.eda-workspace .eda-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.eda-workspace .eda-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 51px;
+  padding: 10px 13px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.eda-card-heading > div {
+  min-width: 0;
+}
+.eda-workspace .eda-card-heading h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.eda-workspace .eda-card-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 9px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.eda-badge {
+  flex: 0 0 auto;
+  max-width: 45%;
+  padding: 4px 6px;
+  border: 1px solid #363242;
+  border-radius: 4px;
+  background: #24212f;
+  color: #b3a7db;
+  font: 8px var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-workspace .eda-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+.eda-controls {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  min-width: 0;
+  gap: 8px;
+}
+.eda-select {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.eda-select > span {
+  font-size: 8px;
+  color: var(--muted);
+}
+.eda-workspace .eda-select select {
+  width: 100%;
+  height: 27px;
+  min-width: 0;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  padding: 3px 6px;
+  background: #14161d;
+  color: #c8c8d3;
+  font-size: 10px;
+  text-overflow: ellipsis;
+}
+.eda-control-note {
+  flex: 0 0 auto;
+  max-width: 55%;
+  color: var(--muted);
+  font-size: 9px;
+  padding-bottom: 7px;
+}
+.eda-snapshot,
+.eda-stat-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.eda-stat-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.eda-workspace .eda-metric {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid #2a2c37;
+  border-radius: 6px;
+  background: #1d1f28;
+}
+.eda-metric > span {
+  font-size: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-metric > strong {
+  font: 500 18px var(--mono);
+  color: #ddd7f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-metric > small {
+  font-size: 8px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-workspace .eda-footnote {
+  flex: 0 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.eda-provenance {
+  flex: 0 0 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font: 9px var(--mono);
+  color: var(--muted);
+}
+.eda-card-empty {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.eda-card-empty svg {
+  color: var(--purple);
+}
+.eda-empty-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.eda-empty-workspace .empty-state {
+  margin: 0;
+  padding: 20px;
+}
+.eda-bounded-table {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.eda-bounded-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+  font: 9px var(--mono);
+}
+.eda-bounded-table tr {
+  height: 27px;
+}
+.eda-bounded-table th,
+.eda-bounded-table td {
+  height: 27px;
+  max-width: 0;
+  padding: 0 7px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: #bfc0ce;
+}
+.eda-bounded-table thead th {
+  color: var(--muted);
+  background: #1d1f28;
+}
+.eda-bounded-table th:first-child {
+  width: 36%;
+}
+.eda-bounded-table td:not(:first-child),
+.eda-bounded-table thead th:not(:first-child) {
+  text-align: right;
+}
+.eda-bounded-table .eda-preview-table .eda-row-number {
+  width: 34px;
+  text-align: right;
+  color: var(--faint);
+}
+.eda-bounded-table .eda-preview-table td:not(:first-child),
+.eda-bounded-table .eda-preview-table th:not(:first-child) {
+  text-align: left;
+}
+.eda-pager {
+  display: flex;
+  flex: 0 0 24px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font: 9px var(--mono);
+}
+.eda-pager > div {
+  display: flex;
+  gap: 4px;
+}
+.eda-pager button {
+  width: 25px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: #20222c;
+  color: #b9b5ce;
+}
+.eda-pager button:hover:enabled {
+  border-color: var(--purple);
+}
+.eda-frequency-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 6px;
+}
+.eda-frequency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1fr 45px;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+}
+.eda-frequency > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-frequency > div {
+  height: 7px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.eda-frequency i {
+  display: block;
+  height: 100%;
+  background: var(--purple);
+}
+.eda-frequency b {
+  font: 9px var(--mono);
+  text-align: right;
+  color: #c2b6ee;
+}
+.eda-missingness {
+  flex: 1;
+  min-height: 0;
+}
+.eda-workspace .missing-map-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eda-workspace .missing-map {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  gap: 2px;
+}
+.eda-workspace .missing-map i {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 1px;
+  background: #62a98b;
+}
+.eda-workspace .missing-map i.is-missing {
+  background: #e7b85e;
+}
+.eda-workspace .missing-map-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font: 8px var(--mono);
+}
+.eda-distribution {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.eda-workspace .histogram-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 5px;
+}
+.histogram-title,
+.histogram-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font: 9px var(--mono);
+  color: var(--muted);
+}
+.histogram-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c8c0e8;
+}
+.histogram-title span {
+  white-space: nowrap;
+}
+.eda-workspace .histogram-card svg {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.histogram-axis {
+  font-size: 8px;
+}
+.eda-workspace .boxplot-row {
+  flex: 1;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.boxplot-row > span,
+.boxplot-row > small {
+  display: none;
+}
+.boxplot-row > div {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  background: #242630;
+  border-radius: 4px;
+}
+.boxplot-row > div i {
+  position: absolute;
+  top: 6px;
+  height: 12px;
+  width: 1px;
+  background: #8d8f9d;
+}
+.boxplot-row > div i:first-child {
+  left: 0;
+}
+.boxplot-row > div i:last-child {
+  right: 0;
+}
+.boxplot-row > div b {
+  position: absolute;
+  top: 3px;
+  height: 18px;
+  background: #426c5d;
+  border: 1px solid #84d6b3;
+  border-radius: 2px;
+}
+.boxplot-row > div em {
+  position: absolute;
+  top: 1px;
+  height: 22px;
+  border-left: 2px solid #f1ca6a;
+}
+.eda-distribution .eda-stat-grid {
+  flex: 0 0 55px;
+  grid-template-rows: 1fr;
+}
+.eda-relationship-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.eda-relationship-content .panel-heading {
+  display: none;
+}
+.eda-relationship-content .heatmap-wrap {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.eda-relationship-content .heatmap {
+  width: 100%;
+  height: 100%;
+  table-layout: fixed;
+  font: 10px var(--mono);
+  border-spacing: 3px;
+}
+.eda-relationship-content .heatmap th {
+  width: 28%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+}
+.eda-relationship-content .heatmap td {
+  width: auto;
+  height: auto;
+}
+.eda-relationship-content .scatter-matrix {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 5px;
+  overflow: hidden;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.scatter-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #1d1f27;
+}
+.scatter-cell svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scatter-cell circle {
+  fill: var(--purple);
+  opacity: 0.65;
+}
+.scatter-cell text {
+  fill: #b6aad8;
+  font: 8px var(--mono);
+}
+.scatter-cell small,
+.scatter-cell label {
+  position: absolute;
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 7px var(--mono);
+  color: var(--muted);
+}
+.scatter-cell small {
+  bottom: 2px;
+  right: 4px;
+}
+.scatter-cell label {
+  top: 2px;
+  left: 4px;
+}
+.eda-workspace .eda-export {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 7px;
+}
+.eda-export .path-select {
+  width: 100%;
+  min-height: 28px;
+  height: 32px;
+  padding: 5px 9px;
+  margin: 0;
+  font-size: 10px;
+}
+.eda-export .button {
+  flex: 0 0 31px;
+  height: 31px;
+  min-height: 0;
+  font-size: 10px;
+}
+.eda-execution-settings {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eda-workspace .eda-execution-settings .form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 0;
+}
+.eda-execution-settings label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 8px;
+  color: var(--muted);
+}
+.eda-execution-settings input,
+.eda-execution-settings select {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 3px 6px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: #14161d;
+  color: var(--text);
+  font-size: 10px;
+}
+.eda-execution-settings .path-select,
+.eda-execution-settings .button {
+  min-width: 0;
+  min-height: 27px;
+  height: 29px;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-execution-settings p {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.4;
+}
+.eda-job-detail {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.eda-job-detail > div {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eda-job-detail strong {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-job-detail p {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.eda-job-detail small {
+  color: var(--faint);
+  font-size: 9px;
+}
+.eda-job-detail .button {
+  margin-top: auto;
+}
+.eda-job-status {
+  flex: 0 0 auto;
+  font: 9px var(--mono);
+  color: var(--muted);
+}
+.eda-job-status.running,
+.eda-job-status.queued {
+  color: var(--purple);
+}
+.eda-job-status.succeeded {
+  color: var(--green);
+}
+.eda-job-status.failed,
+.eda-execution-error {
+  color: var(--red);
+}
+.eda-workspace .eda-execution-error {
+  margin: 0;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-execution-note {
+  flex: 0 0 41px;
+  min-height: 0;
+}
+.eda-execution-note p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+@media (max-height: 780px) {
+  .eda-shell .eda-page-content {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .eda-workspace {
+    gap: 7px;
+  }
+  .eda-workspace .eda-dashboard {
+    gap: 9px;
+  }
+  .eda-workspace .eda-card-heading {
+    flex-basis: 45px;
+    padding: 7px 11px;
+  }
+  .eda-workspace .eda-card-body {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .eda-workspace .eda-metric {
+    padding: 5px 7px;
+    gap: 3px;
+  }
+  .eda-metric > strong {
+    font-size: 15px;
+  }
+  .eda-provenance {
+    font-size: 8px;
+  }
+  .eda-job-detail {
+    gap: 5px;
+  }
+}
+@media (max-width: 1200px) {
+  .eda-shell .sidebar {
+    width: 210px;
+    flex-basis: 210px;
+  }
+  .eda-shell .eda-page-content {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .eda-section-tabs button span {
+    display: none;
+  }
+  .eda-badge {
+    max-width: 35%;
+    font-size: 7px;
+  }
+  .eda-workspace .eda-card-heading h2 {
+    font-size: 11px;
+  }
+  .eda-workspace .eda-card-heading p {
+    font-size: 8px;
+  }
+}
+.eda-native-scatter {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}

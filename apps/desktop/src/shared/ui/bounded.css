@@ -1,0 +1,119 @@
+.bounded-pager {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+  font: 9px var(--mono);
+}
+.bounded-pager > div {
+  display: flex;
+  gap: 4px;
+}
+.bounded-pager button {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 23px;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: #20222c;
+  color: #b9b5ce;
+}
+.bounded-pager button:hover:enabled {
+  border-color: var(--purple);
+}
+.paged-data {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+.paged-data-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  gap: 8px;
+}
+.paged-data-controls label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.paged-data-controls label > span {
+  color: var(--muted);
+  font-size: 8px;
+}
+.paged-data-controls select {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 3px 6px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: #14161d;
+  color: #c8c8d3;
+  font-size: 10px;
+  text-overflow: ellipsis;
+}
+.paged-data-controls > span {
+  flex: 0 0 auto;
+  max-width: 55%;
+  padding-bottom: 7px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.bounded-table {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.bounded-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+  font: 9px var(--mono);
+}
+.bounded-table tr {
+  height: 27px;
+}
+.bounded-table th,
+.bounded-table td {
+  height: 27px;
+  padding: 0 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+  color: #bfc0ce;
+  font-weight: 400;
+}
+.bounded-table thead th {
+  color: var(--muted);
+  background: #1d1f28;
+}
+.bounded-table .bounded-row-number {
+  width: 34px;
+  color: var(--faint);
+  text-align: right;
+}
+.bounded-empty {
+  display: flex;
+  min-height: 0;
+  height: calc(100% - 27px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}

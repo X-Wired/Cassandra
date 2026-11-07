@@ -1,0 +1,221 @@
+.record-workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+  overflow: hidden;
+}
+.record-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.record-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 19px;
+}
+.record-heading p,
+.record-heading > span {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.record-grid {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.record-card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.record-card-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.record-card-icon {
+  display: grid;
+  flex: 0 0 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 7px;
+  background: #282335;
+  color: var(--purple);
+}
+.record-card-heading > div {
+  min-width: 0;
+}
+.record-card-heading h2 {
+  margin: 0;
+  font-size: 12px;
+}
+.record-card-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-card-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+.record-workspace .execution,
+.record-workspace .execution-settings {
+  gap: 8px;
+}
+.record-workspace .execution-settings .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  gap: 8px;
+}
+.record-workspace .execution-settings label {
+  margin: 0;
+  font-size: 9px;
+}
+.record-workspace .execution-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.record-workspace .execution-metrics > div {
+  padding: 7px 6px;
+}
+.record-workspace .execution-metrics dd {
+  margin-top: 4px;
+  font-size: 11px;
+}
+.record-workspace .execution-notes {
+  gap: 6px;
+}
+.record-workspace .execution-notes > p {
+  min-height: 15px;
+  flex: 1;
+}
+.record-jobs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+.record-jobs-viewport {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.record-jobs-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-job {
+  display: flex;
+  flex: 0 0 58px;
+  height: 58px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #15171e;
+}
+.record-job-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.record-job-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.record-job-heading strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-job-heading .execution-job-status {
+  flex: none;
+  padding: 2px 5px;
+  font-size: 8px;
+}
+.record-job-content p,
+.record-job-content small {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-job-content p {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 12px;
+}
+.record-job-content small {
+  color: var(--faint);
+  font: 8px/10px var(--mono);
+}
+.record-job-content .record-job-error {
+  color: var(--red);
+}
+.record-job-cancel {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 4px 6px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: #24212f;
+  color: #c6b9ef;
+  font-size: 9px;
+}
+.record-job-cancel:hover {
+  border-color: var(--purple);
+}

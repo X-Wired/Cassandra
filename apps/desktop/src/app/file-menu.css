@@ -1,0 +1,85 @@
+.desktop-window {
+  --workbench-height: 100dvh;
+}
+
+.custom-menu-window {
+  --workbench-height: calc(100dvh - 28px);
+}
+
+.app-menubar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 5px;
+  border-bottom: 1px solid var(--line);
+  background: #14151b;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.file-menu-trigger {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+}
+
+.file-menu-trigger:hover,
+.file-menu-trigger[aria-expanded="true"],
+.file-menu-item:not(:disabled):hover,
+.file-menu-item:focus-visible {
+  background: #29243d;
+  color: #e6dfff;
+}
+
+.file-menu-panel {
+  position: absolute;
+  top: 27px;
+  left: 5px;
+  min-width: 280px;
+  padding: 5px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 10px 28px #0008;
+}
+
+.file-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+}
+
+.file-menu-item kbd {
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+
+.file-menu-item:disabled {
+  opacity: 1;
+  color: var(--faint);
+}
+
+.file-menu-item:disabled kbd {
+  color: inherit;
+}
+
+.file-menu-separator {
+  height: 1px;
+  margin: 4px 7px;
+  background: var(--line);
+}

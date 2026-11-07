@@ -1,0 +1,72 @@
+.paged-text-editor {
+  display: flex;
+  position: relative;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px 8px;
+}
+.paged-text-editor .paged-text-text {
+  flex: 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  resize: none;
+  border: 1px solid #30313d;
+  border-radius: 6px;
+  background: #12141b;
+  color: #d7cefa;
+  font: 12px/19px var(--mono);
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  tab-size: 2;
+  overflow: hidden;
+}
+.paged-text-editor .paged-text-text.paged-text-measure {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  height: 0;
+  min-height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  border-width: 0;
+  border-radius: 0;
+}
+.paged-text-footer {
+  display: flex;
+  flex: 0 0 24px;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 9px var(--mono);
+  color: var(--muted);
+}
+.paged-text-footer > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paged-text-footer > div {
+  display: flex;
+  gap: 4px;
+}
+.paged-text-footer button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 25px;
+  height: 23px;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: #20222c;
+  color: #b9b5ce;
+}

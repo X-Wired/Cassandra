@@ -1,0 +1,161 @@
+.execution-empty {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.execution-settings,
+.execution {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+.execution-settings label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 9px;
+  color: var(--muted);
+}
+.execution-settings input,
+.execution-settings select {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 4px 7px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: #14161d;
+  color: var(--text);
+  font-size: 10px;
+}
+.execution-settings .path-select,
+.execution-settings .button {
+  min-width: 0;
+  height: 31px;
+  min-height: 0;
+  padding: 5px 8px;
+  margin: 0;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.execution-settings > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.execution-job-detail {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+}
+.execution-job-detail strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.execution-job-detail p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.execution-job-detail small {
+  color: var(--faint);
+  font-size: 9px;
+}
+.execution-job-status {
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: #242331;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.execution-job-status.running,
+.execution-job-status.queued {
+  color: var(--purple);
+}
+.execution-job-status.succeeded {
+  color: var(--green);
+}
+.execution-job-status.failed {
+  color: var(--red);
+}
+.execution-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.execution-metrics {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.execution-metrics > div {
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #1d1f28;
+}
+.execution-metrics dt {
+  color: var(--muted);
+  font-size: 8px;
+}
+.execution-metrics dd {
+  margin: 6px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #d1c6ed;
+  font: 12px var(--mono);
+}
+.execution-notes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.execution-notes > p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.execution-notes > p[role="alert"] {
+  color: var(--red);
+}

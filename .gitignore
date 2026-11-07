@@ -1,0 +1,41 @@
+/target
+/bin/
+test_plots/
+test_report.html
+sample_data.csv
+sample_data.json
+*.html
+*.png
+
+# Local datasets, saved workspaces, and generated plots
+/dats/
+/projectstests/
+/plots/
+
+# Release artifacts are kept outside source control
+/release/
+/releases/
+
+# Local Python environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+
+# Tauri/React desktop build outputs
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/tsconfig.tsbuildinfo
+
+# Bundle source assets must remain versioned.
+!apps/desktop/index.html
+!apps/desktop/src-tauri/icons/*.png
+apps/desktop/coverage/
+apps/desktop/.vitest/

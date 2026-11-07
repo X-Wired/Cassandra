@@ -1,0 +1,30 @@
+[package]
+name = "cassandra"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "cassandra"
+path = "src/lib.rs"
+
+[dependencies]
+polars = { version = "0.55.2", features = ["csv", "json", "parquet", "ipc", "sql", "streaming", "describe", "lazy", "fmt", "rows", "dtype-categorical", "diagonal_concat"] }
+clap = { version = "4", features = ["derive"] }
+calamine = "0.26"
+plotters = "0.3"
+anyhow = "1"
+log = "0.4"
+env_logger = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+comfy-table = "7"
+serde_yaml = "0.9"
+regex = "1"
+zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
+polars-arrow = { version = "0.55.2", default-features = false }
+polars-plan = { version = "0.55.2", default-features = false }
+polars-ooc = { version = "0.55.2", default-features = false }
+memchr = "2.8.3"
+
+sha2 = "0.11.1"
+base64 = "0.22"

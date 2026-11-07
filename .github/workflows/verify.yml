@@ -1,0 +1,58 @@
+name: Verify Cassandra
+defaults:
+  run:
+    shell: bash
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: 1
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/desktop/src-tauri -> target
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf fonts-dejavu-core
+      - name: Frontend
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+      - name: Shared Rust and CLI
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --all-targets
+          cargo test
+          cargo run -- --help
+          cargo run -- --run-tests
+          node tools/check_backend_wire.mjs
+      - name: Native desktop adapter
+        run: |
+          cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
+          cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Desktop build
+        working-directory: apps/desktop
+        run: npm run build:tauri -- --no-bundle
