@@ -30,10 +30,14 @@ use crate::{
     },
 };
 
+pub mod chart;
 pub mod comparison;
+pub mod contracts;
 mod exploration;
 pub mod projects;
+pub mod relationships;
 pub mod scatter;
+pub mod selection;
 pub mod sources;
 pub mod v2;
 

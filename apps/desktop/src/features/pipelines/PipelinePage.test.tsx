@@ -84,7 +84,7 @@ it("uses a project's loaded CSV and keeps per-output rule lists independent", as
   const { config, onRun } = setup(defaultPipeline(), {
     catalog: project.catalog,
   });
-  fireEvent.change(screen.getByLabelText("Loaded project CSV"), {
+  fireEvent.change(screen.getByLabelText("Loaded source"), {
     target: { value: project.catalog[0].id },
   });
   expect(config().sources[0]).toMatchObject({

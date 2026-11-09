@@ -38,6 +38,7 @@ flowchart LR
 | `src/lib.rs` | Exports shared Rust modules for CLI and desktop |
 | `src/app.rs` | `CassandraApp`, DTOs, sessions, profiling, previews, workflow orchestration, conversion |
 | `src/app/v2.rs` | Versioned workflows/results, disk sessions, execution reports and publication orchestration |
+| `src/app/selection.rs`, `contracts.rs`, `relationships.rs`, `scatter.rs`, `chart.rs` | Typed subset ownership/export, contract discovery and bounded native chart rendering |
 | `src/execution/` | Execution policy, incremental sources, batch folds, external sorted runs, hybrid profiles, staging and SQL preflight |
 | `src/main.rs` | Clap arguments, subcommands, terminal presentation, exit codes, legacy EDA |
 | `src/core/` | Format detection, eager loading, lazy scans, schema, error definitions |
@@ -66,7 +67,19 @@ packages. Read manifests and lockfiles for exact dependency versions.
 - **Desktop:** Overview, EDA, SQL Lab, Data Quality, Pipelines, and Convert use
   native dialogs and Rust commands. The GUI does not launch CLI subprocesses.
   EDA owns a fixed desktop viewport with four Overview cards and two full-height
-  Explore cards: Distributions and Relationships. Report/chart export lives in
+  Explore cards: Distributions and Relationships. Overview's Data preview card
+  pages every row and schema column and supports rectangular cell selection by
+  mouse drag, Shift extension, keyboard navigation and row/column headers. It expands
+  in place without remounting, retaining its range and page; Escape restores the cards
+  and toggle focus. Dragging at the table edges advances bounded pages. The preview's
+  context menu replaces the browser menu with Add as a source and Add as a sample;
+  these actions save a new typed Parquet subset and register it in the catalog.
+  Right-click preserves an existing range when inside it and selects a single cell
+  when outside it. Shift+F10 and the context-menu key open the same keyboard-accessible menu;
+  samples also open in EDA unless the user has since selected another dataset.
+  These subsets are available to Data Quality and Pipelines in projects and standalone
+  workspaces. Row identities belong to the retained snapshot, independently of plot
+  sampling and truncated display strings. Report/chart export lives in
   Convert. Convert is the penultimate menu item, followed by Record for execution settings,
   jobs, preflight and retained run reports. Its four cards are visible together
   in a fixed 2×2 grid. Jobs shows a paged list sized to the available card height,
@@ -76,11 +89,24 @@ packages. Read manifests and lockfiles for exact dependency versions.
   catalog selection and execution controls do not add panels below the workspace.
   EDA's All selection compares catalog sources without joining their rows. Source
   failures remain visible alongside successful datasets; plot and feature paging
-  bounds the comparison view. A Sample/Full selector controls plot coverage.
+  bounds the comparison view. Plot data selects Sample or All (every source row)
+  for every chart. Plot input selects the dataset/catalog or the current Data preview
+  cell range. Selection plots retain a temporary typed snapshot without saving a
+  user file or adding a catalog source; returning to Data preview retains the range.
+  Each Explore card offers Configure chart in a modal popup with a separate draft,
+  keyboard focus containment, Escape/Cancel and focus restoration. Applying replaces
+  the quick controls with a compact summary; resetting restores them. Numeric XY
+  charts accept up to 12 labelled, independently visible series, shared or separate
+  X columns, bubble size and line/bar aggregation (sum, mean, min, max, count).
+  Distribution and multivariate views accept selected column lists. Comparisons
+  overlay compatible series or page up to four panels inside the card; feature
+  groups retain two to four columns so the final pairplot group remains valid.
   SQL Lab also owns a fixed desktop viewport: a catalog/execution side panel and
   a query editor above the results. SQL imports register and attach tables without
-  opening an EDA session. Shared bounded preview tables page rows and columns in
-  both features. Long SQL text is paged using measured wrapping, preserving the
+  opening an EDA session. SQL results scroll vertically and horizontally with
+  virtualized rows/columns and bounded native reads, including columns beyond the
+  first 100 in the initial preview. Query run metadata retains the complete schema.
+  Long SQL text is paged using measured wrapping, preserving the
   complete source for execution, selection, clipboard operations and undo/redo.
   Data Quality, Pipelines, Convert, and Compare also fit the
   desktop viewport. Pipelines uses a contextual workspace: a source/operation
@@ -88,7 +114,7 @@ packages. Read manifests and lockfiles for exact dependency versions.
   settings inspector, and a dock for the last run's preview, profile and quality
   report. Connect/Prepare/Review/Output shortcuts allow free navigation; local
   validation explains incomplete setup before execution. New visual flows use
-  one source selected from loaded project CSVs or a native file dialog, retaining
+  one source selected from the loaded catalog or a native file dialog, retaining
   its read settings. There is no joins editor; imported joins remain intact in advanced
   JSON and appear as preserved imported configuration in the flow. Feature-local
   components own pipeline settings, operations, presentation and validation;
@@ -100,7 +126,10 @@ packages. Read manifests and lockfiles for exact dependency versions.
   inspector remain alternative editors for the same configuration and undo history.
   Data Quality uses a column-oriented desktop workspace with a paged column
   browser, a bounded source preview, checks and expected schema, and a collapsible
-  editor/evidence area. Source inspection returns a self-contained first-100-row
+  editor/evidence area. Catalog contract discovers valid YAML/YML contracts below
+  the project root (or source folder in standalone mode), excluding hidden/build/run
+  artifacts and symlinks. Users can refresh this list or import another file through
+  the native chooser. Source inspection returns a self-contained first-100-row
   preview; its synthetic ID is not a retained dataset session. Save & validate
   persists the contract before launching with an explicit contract/read-options
   snapshot. Reports retain dataset, contract, coverage and run identity; obsolete
@@ -133,8 +162,18 @@ packages. Read manifests and lockfiles for exact dependency versions.
   focus and background-window pauses; errors remain dismissible and autosave
   failures retain Retry save. Routine autosave is silent. Field validation and
   retained report warnings remain in their corresponding controls/reports.
-  Overview starts with project creation, project opening, or standalone file
-  opening. An active project replaces the welcome hero with a fixed single-page
+  Application startup reopens the last successfully created/opened project once.
+  The three most recent project folders, names and last-opened timestamps persist
+  in local webview storage under `cassandra.recent-projects.v1`; Windows path variants
+  are deduplicated. Opening a recent entry uses the normal project restoration path
+  without a folder dialog. The empty Overview lists these three projects and keeps
+  create/open/single-file actions. Standalone files are not project history entries.
+  Startup reads are shared across StrictMode effect replays; pending restoration
+  disables workspace changes, can be skipped and cannot override a later manual
+  open. Failed restoration returns to the welcome screen with an error and leaves
+  recent entries available. Closing a workspace returns to Overview without
+  reopening it; only a new application mount triggers automatic restoration.
+  An active project replaces the welcome hero with a fixed single-page
   workspace in Overview. There is no separate Projects navigation entry.
   A compact header and settings strip
   expose project name and storage choices. A two-column grid holds source import
@@ -170,16 +209,22 @@ packages. Read manifests and lockfiles for exact dependency versions.
 | --- | --- |
 | `start_open_dataset`, `start_eda`, `start_query`, `start_validation`, `start_pipeline`, `start_conversion` | Return a job ID; updates arrive on `cassandra://job` |
 | `get_preview` | Session ID, offset, limit to bounded `DataPreview` |
+| `get_selection_preview` | Session ID, row offset/limit and requested column names to bounded `DataPreview`; can page beyond the normal preview's first 100 columns |
+| `start_export_selection` | `selection: { dataset_id, rows: null or zero-based indices, row_range?: { start, end }, columns }` and output path to a `selection` job returning `SourceMetadata`. The optional zero-based, end-exclusive range cannot be combined with indices. Null rows without a range means all loaded rows; at most 50,000 individual indices, deduplicated in source order. Contiguous grid selections use lazy slicing. Writes a new Parquet file without replacing existing files; cancellation before publication leaves no output |
+| `start_selection_dataset` | The same selection DTO to a `selection_dataset` job returning a retained temporary `DatasetProfileV2` for plotting; its path is the owned Parquet snapshot, released with `close_dataset` |
 | `close_dataset` | Releases a dataset/query-result frame from the session store |
 | `get_job`, `cancel_job` | Read latest update or request cooperative cancellation |
 | `configure_file_menu`, `confirm_project_close`, `exit_application` | Synchronize File menu availability, choose how to handle unsaved project changes, and exit after workspace cleanup |
 | `read_pipeline`, `write_pipeline` | Load/save the existing pipeline configuration |
 | `discover_project_sources` | Project folder and selected absolute file or folder paths to source fingerprints. Skips the project's manifest and run/snapshot artifacts |
+| `discover_quality_contracts` | Absolute project/source folder to recursively discovered valid YAML/YML quality contract paths; skips hidden, build and run folders and symlinks |
 | `create_project`, `open_project`, `save_project`, `start_project_workflow`, `replay_project_run`, `delete_project_run` | Project manifest, catalog, workspace settings and run history |
 | `get_backend_capabilities`, `inspect_workflow_v2`, `start_workflow_v2`, `get_run_report` | Additive backend v2 capabilities, preflight, job start and retained run report; consumed by all six desktop workflows |
 | `start_catalog_exploration` | Catalog sources, execution options and `coverage: sample/full` to a job containing plot DTOs and per-source failures; all temporary dataset sessions are closed before delivery |
 | `start_plot_density` | Sources and two numeric feature names to a job containing exact full-data 40×40 density grids, finite pair counts and per-source failures |
 | `start_scatter_plot` | Up to six sources, numeric X/Y features, coverage and execution options to a Rust-rendered 960×600 PNG, per-source row/point counts and failures |
+| `start_relationship_plot` | Up to six sources, relationship kind (`scatter`, `bubble`, `pairplot`, `parallel`, `sequence`), one to four numeric features and execution options to an all-row 960×600 PNG, counts and per-source failures |
+| `start_chart_plot` | `ChartRequest` with one to six sources, one to twelve labelled numeric X/Y series (optional bubble size), scatter/line/bar/bubble kind, aggregation, coverage and execution options to a `plot_chart` job. Returns a 960×600 PNG, per-series mark counts, colors and partial failures; no dataset session is created |
 
 Command names use `snake_case`. Top-level JavaScript argument keys use Tauri's
 default `camelCase`, such as `datasetId`, `datasetPath`, and `rulesPath`. Nested
@@ -241,6 +286,10 @@ Opening datasets, SQL results, and pipeline results can create sessions. Callers
 own releasing unused sessions, including superseded results. Closing a session
 removes its frame entry; job records can still retain result DTOs. Process exit
 releases process-local state.
+Selection exports and temporary plot selections pin their dataset snapshot before
+queue admission; changing the active EDA dataset can release its UI session while
+queued work safely finishes. Temporary plot sessions have a separate UI owner;
+superseded or abandoned results are closed, including late job completions.
 
 `JobManager` admits a bounded FIFO queue, starts a native thread per admitted job,
 and gates expensive work with one active permit by default. Startup settings
@@ -303,21 +352,31 @@ It reuses the normalized v2 snapshot, folds all finite observations into 32-bin
 histograms and pairwise Welford correlations (first 32 numeric features), and uses
 external sorted runs for exact quantiles and top frequencies without retaining a
 full-cardinality map. Full density folds every source row into a 40×40 grid for the
-requested pair. It never substitutes sampled points for a Full plot. In Relationships,
-point/parallel/sequence views remain in Sample; Full relationships offer correlation,
-correlation matrices and all-pair density. Binned density/CDF/violin geometry remains
+requested pair. It never substitutes sampled points for an All plot. Relationships
+also rasterizes every finite observation for scatter, bubble, pairplot, parallel
+coordinates and source-order row sequences in Rust. Feature-grid views page four
+features at a time. Binned density/CDF/violin geometry remains
 an aggregate representation. Full processing can take longer and is cooperatively
 cancellable at batch and external-sort boundaries. DataFrames and disk sessions
 are released between sources; only bounded plot data is retained per dataset.
 
 Distributions also offers Scatter plot with numeric X/Y selectors. Its dedicated
 native job computes common axes and rasterizes the plot in Rust; React displays
-the returned PNG. Sample uses a deterministic 300-pair reservoir per source
+the returned PNG. Sample uses a deterministic 50,000-pair reservoir per source
 (seed 42). Full makes two sequential bounded passes per source and rasterizes
 every finite pair, ignoring the first-N limit. Overlapping points naturally share
 pixels. The All view pages six datasets at a time on common axes, preserving colors
 and reporting source failures. Plot requests have separate job ownership from
 relationship density; changing axes, scope or coverage discards obsolete results.
+
+Configured XY charts normalize each source once, retain lazy series plans and
+share axes across the visible series. Line charts sort by numeric X. Line/bar
+aggregation groups finite Y observations by X before mark sampling; Sample keeps
+at most 50,000 marks across the visible sources/series, while All rasterizes every
+mark in a second bounded pass. Shared raster geometry stays in Rust. Configured
+chart jobs are cancelled/superseded when their input, series, page or owner changes;
+late results cannot replace the current chart. Existing single-pair image responses
+remain compatible; configured images add optional per-series colors.
 
 Both executables install the Polars OOC allocator and configure budgets before
 starting threads. `CASSANDRA_MEMORY_MB`, `CASSANDRA_TEMP_MB`,

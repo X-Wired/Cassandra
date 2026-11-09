@@ -42,6 +42,118 @@
   width: min(100%, 330px);
   gap: 6px;
 }
+.workspace-start:has(.workspace-recent-projects) {
+  padding: 16px;
+}
+.workspace-start:has(.workspace-recent-projects) .workspace-start-mark {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 12px;
+}
+.workspace-start:has(.workspace-recent-projects) h1 {
+  font-size: 26px;
+}
+.workspace-start:has(.workspace-recent-projects) .workspace-start-description {
+  margin: 8px 0 18px;
+  line-height: 1.5;
+}
+.workspace-recent-projects {
+  width: min(100%, 540px);
+  margin-top: 24px;
+  text-align: left;
+}
+.workspace-skip-reopen {
+  margin-top: 10px;
+}
+.workspace-recent-projects h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.workspace-recent-projects h2 span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+.workspace-recent-projects ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-recent-projects li {
+  min-width: 0;
+}
+.workspace-recent-projects > p {
+  margin: 0;
+  padding: 14px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.workspace-recent-project {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  text-align: left;
+}
+.workspace-recent-project:hover:not(:disabled) {
+  border-color: #6e5ba0;
+  background: #a18afa0c;
+}
+.workspace-recent-project:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.workspace-recent-project > svg,
+.workspace-recent-project > time {
+  flex: 0 0 auto;
+}
+.workspace-recent-project > time {
+  font-size: 10px;
+  color: var(--muted);
+}
+.workspace-recent-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.workspace-recent-details > strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.workspace-recent-details > span {
+  font: 10px var(--mono);
+}
+.workspace-recent-details > strong,
+.workspace-recent-details > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-height: 780px) {
+  .page-content.welcome-page-content {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  .workspace-recent-projects {
+    margin-top: 18px;
+  }
+}
 
 .workspace-start-action {
   display: flex;

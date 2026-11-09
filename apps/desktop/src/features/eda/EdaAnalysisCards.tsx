@@ -1,6 +1,11 @@
-import { PagedDataTable } from "../../shared/ui/PagedDataTable";
-import { useState } from "react";
-import type { DatasetProfile, DataPreview } from "../../shared/native/types";
+import { useRef, useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
+import type {
+  DatasetProfile,
+  DatasetSelection,
+  SelectionDestination,
+} from "../../shared/native/types";
+import { EdaDataTable } from "./EdaDataTable";
 import {
   EdaCard,
   EdaEmpty,
@@ -299,22 +304,60 @@ export function QualityCard({ profile }: { profile: DatasetProfile }) {
 }
 
 export function PreviewCard({
-  preview,
-  onPage,
+  profile,
+  busy,
+  onAdd,
+  onError,
+  initialSelection,
+  onSelectionChange,
 }: {
-  preview: DataPreview;
-  onPage: (offset: number) => void;
+  profile: DatasetProfile;
+  busy: boolean;
+  onAdd: (
+    destination: SelectionDestination,
+    selection: DatasetSelection,
+  ) => Promise<void>;
+  onError: (error: unknown) => void;
+  initialSelection?: DatasetSelection | null;
+  onSelectionChange?: (selection: DatasetSelection | null) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   return (
     <EdaCard
       title="Data preview"
-      subtitle="Paged independently over the complete dataset"
-      badge={`${preview.total_rows.toLocaleString()} ROWS`}
+      subtitle="Select a range to reuse as a source or sample"
+      badge={`${profile.row_count.toLocaleString()} ROWS`}
+      className={`eda-preview-card${expanded ? " eda-preview-card-expanded" : ""}`}
+      actions={
+        <button
+          ref={toggle}
+          className="eda-preview-expand"
+          aria-label={expanded ? "Restore data preview" : "Expand data preview"}
+          aria-pressed={expanded}
+          title={expanded ? "Restore cards (Esc)" : "Expand data preview"}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </button>
+      }
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && expanded) {
+          event.preventDefault();
+          setExpanded(false);
+          toggle.current?.focus();
+        }
+      }}
     >
-      <PagedDataTable
-        key={preview.dataset_id}
-        preview={preview}
-        onPage={onPage}
+      <EdaDataTable
+        key={profile.dataset_id}
+        profile={profile}
+        busy={busy}
+        expanded={expanded}
+        onAdd={onAdd}
+        onError={onError}
+        initialSelection={initialSelection}
+        onSelectionChange={onSelectionChange}
       />
     </EdaCard>
   );

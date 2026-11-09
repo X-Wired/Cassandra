@@ -12,8 +12,8 @@ const LEFT: usize = 104;
 const TOP: usize = 32;
 const PLOT_WIDTH: usize = 808;
 const PLOT_HEIGHT: usize = 484;
-const SAMPLE_POINTS: usize = 300;
-const COLORS: [[u8; 3]; 6] = [
+const SAMPLE_POINTS: usize = 50_000;
+pub(super) const COLORS: [[u8; 3]; 6] = [
     [161, 138, 250],
     [89, 201, 237],
     [114, 212, 173],
@@ -44,6 +44,8 @@ pub struct ScatterDataset {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlotScatter {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub colors: Option<Vec<String>>,
     pub x: String,
     pub y: String,
     pub coverage: PlotCoverage,
@@ -160,7 +162,7 @@ fn point(pixels: &mut [u8], x: f64, y: f64, bounds: [f64; 4], color: [u8; 3]) {
     }
 }
 
-fn axes(bounds: [f64; 4], x: &str, y: &str) -> Result<Vec<u8>> {
+pub(super) fn axes(bounds: [f64; 4], x: &str, y: &str) -> Result<Vec<u8>> {
     let mut pixels = vec![0; WIDTH as usize * HEIGHT as usize * 3];
     {
         let root = BitMapBackend::with_buffer(&mut pixels, (WIDTH, HEIGHT)).into_drawing_area();
@@ -202,6 +204,20 @@ fn axes(bounds: [f64; 4], x: &str, y: &str) -> Result<Vec<u8>> {
             .map_err(|e| anyhow!("Drawing labels: {e}"))?;
     }
     Ok(pixels)
+}
+
+pub(super) fn encode_png(pixels: &[u8], ctx: &ExecutionContext) -> Result<String> {
+    let path = ctx.workspace.path.join("plot.png");
+    let mut bitmap = BitMapBackend::new(&path, (WIDTH, HEIGHT));
+    bitmap
+        .blit_bitmap((0, 0), (WIDTH, HEIGHT), pixels)
+        .map_err(|e| anyhow!("Encoding plot: {e}"))?;
+    bitmap
+        .present()
+        .map_err(|e| anyhow!("Encoding plot: {e}"))?;
+    drop(bitmap);
+    ctx.check()?;
+    Ok(STANDARD.encode(fs::read(path)?))
 }
 
 impl CassandraApp {
@@ -326,20 +342,10 @@ impl CassandraApp {
             }
         }
         let ctx = ExecutionContext::new(request.options.clone(), cancel.clone())?;
-        let path = ctx.workspace.path.join("scatter.png");
-        {
-            let mut bitmap = BitMapBackend::new(&path, (WIDTH, HEIGHT));
-            bitmap
-                .blit_bitmap((0, 0), (WIDTH, HEIGHT), &pixels)
-                .map_err(|e| anyhow!("Encoding scatter plot: {e}"))?;
-            bitmap
-                .present()
-                .map_err(|e| anyhow!("Encoding scatter plot: {e}"))?;
-        }
-        ctx.check()?;
-        let png_base64 = STANDARD.encode(fs::read(path)?);
+        let png_base64 = encode_png(&pixels, &ctx)?;
         check_cancelled(&|| cancel.load(Ordering::Relaxed))?;
         Ok(PlotScatter {
+            colors: None,
             x: request.x,
             y: request.y,
             coverage: request.coverage,

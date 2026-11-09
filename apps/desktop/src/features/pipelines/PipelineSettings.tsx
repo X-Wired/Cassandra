@@ -40,9 +40,9 @@ export function SourceSettings({
       </label>
       {!!catalog.length && (
         <label>
-          Project CSV source
+          Catalog source
           <select
-            aria-label="Project CSV source"
+            aria-label="Catalog source"
             value={
               catalog.find((entry) => entry.path === source.path)?.id ?? ""
             }
@@ -58,23 +58,21 @@ export function SourceSettings({
                 });
             }}
           >
-            <option value="">Choose a loaded CSV</option>
-            {catalog
-              .filter((entry) => /\.csv$/i.test(entry.path))
-              .map((entry) => (
-                <option
-                  key={entry.id}
-                  value={entry.id}
-                  disabled={["changed", "missing"].includes(
-                    sourceStates[entry.id],
-                  )}
-                >
-                  {entry.alias}
-                  {["changed", "missing"].includes(sourceStates[entry.id])
-                    ? " (refresh in Overview)"
-                    : ""}
-                </option>
-              ))}
+            <option value="">Choose a loaded source</option>
+            {catalog.map((entry) => (
+              <option
+                key={entry.id}
+                value={entry.id}
+                disabled={["changed", "missing"].includes(
+                  sourceStates[entry.id],
+                )}
+              >
+                {entry.alias}
+                {["changed", "missing"].includes(sourceStates[entry.id])
+                  ? " (refresh in Overview)"
+                  : ""}
+              </option>
+            ))}
           </select>
         </label>
       )}

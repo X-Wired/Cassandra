@@ -61,6 +61,100 @@ fn close_dataset(dataset_id: String, state: State<'_, DesktopState>) -> Result<(
 }
 
 #[tauri::command]
+async fn get_selection_preview(
+    dataset_id: String,
+    offset: usize,
+    limit: usize,
+    columns: Vec<String>,
+    state: State<'_, DesktopState>,
+) -> Result<cassandra::app::DataPreview, IpcError> {
+    let service = state.app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        service.selection_preview(&dataset_id, offset, limit, &columns)
+    })
+    .await
+    .map_err(display_error)?
+    .map_err(display_error)
+}
+
+#[tauri::command]
+fn start_export_selection(
+    selection: cassandra::app::selection::DatasetSelection,
+    output: PathBuf,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<String, IpcError> {
+    let service = state.app.clone();
+    let prepared = service
+        .prepare_selection_export(selection, output)
+        .map_err(display_error)?;
+    state
+        .jobs
+        .start(&app, "selection", "Saving selected data", move |cancel| {
+            to_value(service.export_prepared_selection(prepared, cancel)?)
+        })
+}
+
+#[tauri::command]
+async fn discover_quality_contracts(root: PathBuf) -> Result<Vec<PathBuf>, IpcError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        cassandra::app::contracts::discover_quality_contracts(&root)
+    })
+    .await
+    .map_err(display_error)?
+    .map_err(backend_error)
+}
+
+#[tauri::command]
+fn start_selection_dataset(
+    selection: cassandra::app::selection::DatasetSelection,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<String, IpcError> {
+    let service = state.app.clone();
+    let prepared = service
+        .prepare_selection(selection)
+        .map_err(backend_error)?;
+    state.jobs.start(
+        &app,
+        "selection_dataset",
+        "Preparing selected data for plots",
+        move |cancel| to_value(service.open_prepared_selection(prepared, cancel)?),
+    )
+}
+
+#[tauri::command]
+fn start_relationship_plot(
+    request: cassandra::app::relationships::RelationshipRequest,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<String, IpcError> {
+    let service = state.app.clone();
+    state.jobs.start(
+        &app,
+        "plot_relationship",
+        "Rendering all relationship data",
+        move |cancel| to_value(service.plot_relationship(request, cancel)?),
+    )
+}
+
+#[tauri::command]
+fn start_chart_plot(
+    request: cassandra::app::chart::ChartRequest,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<String, IpcError> {
+    request.options.validate().map_err(backend_error)?;
+    let service = state.app.clone();
+    state.jobs.start(
+        &app,
+        "plot_chart",
+        "Rendering configured chart",
+        move |cancel| to_value(service.plot_chart(request, cancel)?),
+    )
+}
+
+#[tauri::command]
 fn start_eda(
     request: EdaRequest,
     app: AppHandle,
@@ -557,6 +651,12 @@ fn main() {
             file_menu::exit_application,
             start_open_dataset,
             get_preview,
+            get_selection_preview,
+            start_export_selection,
+            discover_quality_contracts,
+            start_selection_dataset,
+            start_relationship_plot,
+            start_chart_plot,
             close_dataset,
             start_eda,
             start_query,

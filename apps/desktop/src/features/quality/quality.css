@@ -142,6 +142,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.quality-contract-catalog {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+.quality-contract-catalog > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+}
+.quality-contract-catalog small {
+  font-size: 9px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quality-contract-catalog [role="alert"] {
+  color: var(--red);
+  white-space: normal;
+}
 .quality-source-links {
   display: flex;
   flex-direction: column;

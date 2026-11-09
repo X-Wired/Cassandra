@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { native } from "../native/commands";
-import { isWorkflowResponse } from "../native/decode";
+import { isProfile, isWorkflowResponse } from "../native/decode";
 import type { JobUpdate } from "../native/types";
 
 export const terminal = (job: JobUpdate) =>
@@ -20,6 +20,8 @@ export function mergeJob(current: JobUpdate[], next: JobUpdate): JobUpdate[] {
   ];
 }
 export function resultSession(job: JobUpdate): string | null {
+  if (job.kind === "selection_dataset" && isProfile(job.result))
+    return job.result.dataset_id;
   if (!isWorkflowResponse(job.result)) return null;
   const payload = job.result.result;
   if (payload?.kind === "profile" || payload?.kind === "pipeline")

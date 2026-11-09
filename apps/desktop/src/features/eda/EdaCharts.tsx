@@ -155,10 +155,12 @@ export function ScatterMatrix({
   profile,
   color = "#9b8afb",
   domains,
+  compact = false,
 }: {
   profile: NonNullable<DatasetSummary["pairplot"]>;
   color?: string;
   domains?: [number, number][];
+  compact?: boolean;
 }) {
   const columns = profile.columns;
   const ranges = columns.map((_, index) => {
@@ -175,20 +177,25 @@ export function ScatterMatrix({
   const pad = 7;
   return (
     <>
-      <div className="panel-heading">
-        <div>
-          <h2>Feature pairplot</h2>
-          <p>
-            {profile.values.length} aligned row samples · first {columns.length}{" "}
-            numeric columns
-          </p>
+      {!compact && (
+        <div className="panel-heading">
+          <div>
+            <h2>Feature pairplot</h2>
+            <p>
+              {profile.values.length} aligned row samples · first{" "}
+              {columns.length} numeric columns
+            </p>
+          </div>
+          <span className="preview-tag">SCATTER MATRIX</span>
         </div>
-        <span className="preview-tag">SCATTER MATRIX</span>
-      </div>
+      )}
       <div
-        className="scatter-matrix"
+        className={`scatter-matrix ${compact ? "eda-compact-matrix" : ""}`}
         style={{
-          gridTemplateColumns: `repeat(${columns.length}, minmax(65px, 1fr))`,
+          gridTemplateColumns: `repeat(${columns.length}, minmax(${compact ? 0 : 65}px, 1fr))`,
+          ...(compact
+            ? { gridTemplateRows: `repeat(${columns.length}, minmax(0, 1fr))` }
+            : {}),
         }}
       >
         {columns.flatMap((yName, yIndex) =>

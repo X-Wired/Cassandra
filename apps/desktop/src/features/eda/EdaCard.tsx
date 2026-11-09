@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type KeyboardEventHandler } from "react";
 export { useTableCapacity } from "../../shared/ui/useTableCapacity";
 import { BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -7,21 +7,32 @@ export function EdaCard({
   subtitle,
   badge,
   children,
+  actions,
+  className = "",
+  onKeyDown,
 }: {
   title: string;
   subtitle: string;
   badge?: string;
   children: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
 }) {
   const id = useId();
   return (
-    <section className="eda-card" aria-labelledby={id}>
+    <section
+      className={`eda-card ${className}`}
+      aria-labelledby={id}
+      onKeyDown={onKeyDown}
+    >
       <header className="eda-card-heading">
         <div>
           <h2 id={id}>{title}</h2>
           <p>{subtitle}</p>
         </div>
         {badge && <span className="eda-badge">{badge}</span>}
+        {actions}
       </header>
       <div className="eda-card-body">{children}</div>
     </section>

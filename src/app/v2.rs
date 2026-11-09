@@ -20,7 +20,7 @@ pub(super) struct DiskSession {
     pub(super) path: PathBuf,
     pub(super) sample_path: Option<PathBuf>,
     workspace: Arc<Workspace>,
-    rows: usize,
+    pub(super) rows: usize,
     columns: usize,
 }
 impl DiskSession {
@@ -407,7 +407,7 @@ impl CassandraApp {
             run,
         })
     }
-    fn freeze_and_profile(
+    pub(super) fn freeze_and_profile(
         &self,
         plan: LazyFrame,
         label: &str,
@@ -563,7 +563,12 @@ impl CassandraApp {
                 verify_sources(run)?;
                 let snapshot = crate::core::loader::scan_file(&path, None)?;
                 let mut inspect = snapshot.clone();
-                let width = inspect.collect_schema()?.len();
+                let schema = inspect.collect_schema()?;
+                let width = schema.len();
+                run.result_schema = schema
+                    .iter()
+                    .map(|(name, dtype)| (name.to_string(), format!("{dtype:?}")))
+                    .collect();
                 if let Some(output) = &request.output_path {
                     let target = target_for_path(output)?;
                     let publication = Publication::new(output)?;

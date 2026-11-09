@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { DataPreview, QueryHistoryEntry } from "../../shared/native/types";
 import { SqlHistory } from "./SqlHistory";
-import { PagedDataTable } from "../../shared/ui/PagedDataTable";
+import { SqlResultsTable } from "./SqlResultsTable";
 import { SqlCatalog, type SqlCatalogProps } from "./SqlCatalog";
 import {
   ExecutionSummary,
@@ -30,8 +30,7 @@ export function SqlPage({
   onClear,
   busy,
   preview,
-  previewBusy,
-  onPage,
+  resultColumns,
   sources,
   attached,
   onAttached,
@@ -61,8 +60,7 @@ export function SqlPage({
     onClear: () => void;
     busy: boolean;
     preview: DataPreview | null;
-    previewBusy: boolean;
-    onPage: (offset: number) => void;
+    resultColumns?: string[];
     history: QueryHistoryEntry[];
     onLoadHistory: (entry: QueryHistoryEntry) => void;
     onClearHistory: () => void;
@@ -255,12 +253,10 @@ export function SqlPage({
             </header>
             <div className="sql-result-content">
               {preview ? (
-                <PagedDataTable
+                <SqlResultsTable
                   key={preview.dataset_id}
                   preview={preview}
-                  onPage={onPage}
-                  columnsPerPage={6}
-                  loading={previewBusy}
+                  columns={resultColumns}
                 />
               ) : (
                 <div className="sql-empty">
@@ -270,7 +266,7 @@ export function SqlPage({
                       ? "Waiting for query results…"
                       : "Your query results will appear here."}
                   </p>
-                  <small>Rows and columns are paged to fit this view.</small>
+                  <small>Scroll through rows and columns in one table.</small>
                 </div>
               )}
             </div>

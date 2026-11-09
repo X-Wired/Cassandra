@@ -229,8 +229,17 @@ export const isPlotDensity = (v: unknown): v is T.PlotDensity =>
       fields(v, { source_id: str, alias: str, message: str }),
     ),
   });
-export const isPlotScatter = (v: unknown): v is T.PlotScatter =>
+const isScatterImage = (v: unknown, maxSeries: number): v is T.PlotScatter =>
   fields(v, {
+    colors: optional(
+      (value) =>
+        Array.isArray(value) &&
+        value.length <= maxSeries &&
+        value.every(
+          (color: unknown) =>
+            typeof color === "string" && /^#[0-9a-f]{6}$/.test(color),
+        ),
+    ),
     x: str,
     y: str,
     coverage: choices("sample", "full"),
@@ -243,7 +252,7 @@ export const isPlotScatter = (v: unknown): v is T.PlotScatter =>
     height: (value) => value === 600,
     datasets: (value) =>
       Array.isArray(value) &&
-      value.length <= 6 &&
+      value.length <= maxSeries &&
       value.every(
         (dataset) =>
           fields(dataset, {
@@ -264,6 +273,21 @@ export const isPlotScatter = (v: unknown): v is T.PlotScatter =>
     failures: array((value) =>
       fields(value, { source_id: str, alias: str, message: str }),
     ),
+  });
+export const isPlotScatter = (v: unknown): v is T.PlotScatter =>
+  isScatterImage(v, 6);
+export const isChartPlot = (v: unknown): v is T.PlotScatter =>
+  isScatterImage(v, 72);
+export const isPlotRelationship = (v: unknown): v is T.PlotRelationship =>
+  isPlotScatter(v) &&
+  v.coverage === "full" &&
+  fields(v, {
+    kind: choices("scatter", "bubble", "pairplot", "parallel", "sequence"),
+    features: (value) =>
+      Array.isArray(value) &&
+      value.length >= 1 &&
+      value.length <= 4 &&
+      value.every(str),
   });
 const table = (v: unknown) =>
   fields(v, {

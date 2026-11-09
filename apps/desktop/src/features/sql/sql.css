@@ -443,6 +443,81 @@
   color: var(--muted);
   font: 9px var(--mono);
 }
+.sql-results-table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 6px;
+}
+.sql-results-scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.sql-results-scroll table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: 10px var(--mono);
+  text-align: left;
+}
+.sql-results-scroll th,
+.sql-results-scroll td {
+  height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #bfc0ce;
+}
+.sql-results-scroll thead th {
+  position: sticky;
+  top: 0;
+  height: 32px;
+  z-index: 2;
+  background: var(--panel2);
+  color: var(--muted);
+  font-weight: 500;
+}
+.sql-results-scroll .sql-result-row-number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+  text-align: right;
+  font-weight: 400;
+  color: var(--faint);
+}
+.sql-results-scroll thead .sql-result-row-number {
+  z-index: 3;
+  background: var(--panel2);
+}
+.sql-results-scroll [aria-hidden="true"] {
+  padding: 0;
+  border: 0;
+}
+.sql-results-scroll .sql-result-spacer td {
+  padding: 0;
+  border: 0;
+}
+.sql-results-scroll-status {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font: 9px var(--mono);
+}
+.sql-results-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--red);
+  font-size: 11px;
+}
 @media (max-height: 780px) {
   .sql-shell .sql-page-content {
     padding-top: 8px;

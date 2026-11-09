@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Redo2,
+  RefreshCw,
   Save,
   Trash2,
   Undo2,
@@ -46,6 +47,7 @@ import {
   type QualityValidationInput,
 } from "./qualityModel";
 import { useQualitySource } from "./useQualitySource";
+import { useQualityContracts } from "./useQualityContracts";
 import "./quality.css";
 
 export { QualityResults } from "./QualityResults";
@@ -67,6 +69,7 @@ export function QualityPage({
   job,
   busy = false,
   onCancel,
+  contractRoot = "",
 }: {
   contract: Contract;
   onChange: (value: Contract) => void;
@@ -83,7 +86,9 @@ export function QualityPage({
   job?: JobUpdate;
   busy?: boolean;
   onCancel?: (id: string) => void;
+  contractRoot?: string;
 }) {
+  const availableContracts = useQualityContracts(contractRoot);
   const [strict, setStrict] = useState(true),
     [column, setColumn] = useState<QualityColumn>({ kind: "all" });
   const [view, setView] = useState<View>("checks"),
@@ -259,13 +264,11 @@ export function QualityPage({
     void perform(async () => {
       await persistContract(structuredClone(current.current.contract));
     });
-  const handleImport = () =>
+  const handleImport = (catalogPath?: string) =>
     void perform(async () => {
-      const selected = await chooseFile("Import contract", [
-        "yaml",
-        "yml",
-        "json",
-      ]);
+      const selected =
+        catalogPath ??
+        (await chooseFile("Import contract", ["yaml", "yml", "json"]));
       if (!selected || !mounted.current) return;
       const imported = await native.readContract(selected);
       if (!mounted.current) return;
@@ -355,7 +358,7 @@ export function QualityPage({
           <button
             className="button secondary small"
             disabled={fileBusy || isRunning}
-            onClick={handleImport}
+            onClick={() => handleImport()}
           >
             <FolderOpen size={14} />
             Import
@@ -445,6 +448,54 @@ export function QualityPage({
           <aside className="quality-source" aria-label="Dataset and columns">
             <h3>Dataset</h3>
             {datasetPicker}
+            {contractRoot && (
+              <div className="quality-contract-catalog">
+                <label>
+                  Catalog contract
+                  <select
+                    aria-label="Catalog contract"
+                    value={path}
+                    disabled={
+                      fileBusy || isRunning || availableContracts.loading
+                    }
+                    onChange={(event) => {
+                      if (event.target.value) handleImport(event.target.value);
+                    }}
+                  >
+                    <option value="">
+                      {availableContracts.loading
+                        ? "Finding YAML contracts…"
+                        : "Choose a YAML contract"}
+                    </option>
+                    {path && !availableContracts.paths.includes(path) && (
+                      <option value={path}>{qualityFileName(path)}</option>
+                    )}
+                    {availableContracts.paths.map((file) => (
+                      <option key={file} value={file}>
+                        {qualityFileName(file)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div>
+                  <small title={contractRoot}>
+                    {availableContracts.paths.length} YAML contracts ·
+                    project/source folder
+                  </small>
+                  <button
+                    className="quality-text-button"
+                    aria-label="Refresh quality contracts"
+                    disabled={availableContracts.loading}
+                    onClick={availableContracts.refresh}
+                  >
+                    <RefreshCw size={12} />
+                  </button>
+                </div>
+                {availableContracts.error && (
+                  <small role="alert">{availableContracts.error}</small>
+                )}
+              </div>
+            )}
             <button className="button secondary small" onClick={onChooseData}>
               <FileSpreadsheet size={14} />
               {dataPath ? "Change dataset" : "Choose dataset"}

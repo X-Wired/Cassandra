@@ -2,10 +2,13 @@ import { useId, useRef, useState } from "react";
 import { BarChart3, FolderOpen, RefreshCw, Square } from "lucide-react";
 import type {
   CatalogEntry,
-  DataPreview,
+  DatasetSelection,
+  SelectionDestination,
   DatasetProfile,
   JobUpdate,
   PlotCoverage,
+  PlotInput,
+  RelationshipKind,
 } from "../../shared/native/types";
 import { EmptyState } from "../../shared/ui/DataViews";
 import {
@@ -15,12 +18,14 @@ import {
   PreviewCard,
 } from "./EdaAnalysisCards";
 import { DistributionCard, RelationshipsCard } from "./EdaPlotCards";
+import type { ChartContext } from "./ConfiguredChart";
 import {
   ALL_DATASETS,
   asPlotDataset,
   type CatalogExplorationState,
   type PlotDensityState,
   type PlotScatterState,
+  type PlotRelationshipState,
 } from "./exploration";
 import { PageItems, WorkflowTable } from "../../shared/ui/WorkflowPaging";
 import "./eda.css";
@@ -30,7 +35,6 @@ const sections: Section[] = ["Overview", "Explore"];
 
 export function EdaPage({
   profile,
-  preview,
   busy,
   sources,
   activeSourceId,
@@ -45,13 +49,24 @@ export function EdaPage({
   scatter,
   onScatter,
   onOpen,
-  onPage,
   onError,
   jobs,
   onCancel,
+  onAddSelection,
+  selectionBusy = false,
+  currentSelection = null,
+  onSelectionChange,
+  plotInput = "dataset",
+  onPlotInput,
+  plotProfile,
+  plotSource,
+  plotsLoading = false,
+  plotStatus,
+  relationship,
+  onRelationship,
+  chartContext,
 }: {
   profile: DatasetProfile | null;
-  preview: DataPreview | null;
   busy: boolean;
   sources: CatalogEntry[];
   activeSourceId: string;
@@ -66,10 +81,29 @@ export function EdaPage({
   scatter: PlotScatterState;
   onScatter: (x: string, y: string, sourceIds: string[]) => void;
   onOpen: () => Promise<void>;
-  onPage: (offset: number) => void;
   onError: (error: unknown) => void;
   jobs: JobUpdate[];
   onCancel: (id: string) => void;
+  onAddSelection: (
+    destination: SelectionDestination,
+    selection: DatasetSelection,
+  ) => Promise<void>;
+  selectionBusy?: boolean;
+  currentSelection?: DatasetSelection | null;
+  onSelectionChange?: (selection: DatasetSelection | null) => void;
+  plotInput?: PlotInput;
+  onPlotInput?: (input: PlotInput) => void;
+  plotProfile?: DatasetProfile | null;
+  plotSource?: CatalogEntry;
+  plotsLoading?: boolean;
+  plotStatus?: string;
+  relationship?: PlotRelationshipState;
+  chartContext?: ChartContext;
+  onRelationship?: (
+    kind: RelationshipKind,
+    features: string[],
+    sourceIds: string[],
+  ) => void;
 }) {
   const [section, setSection] = useState<Section>("Overview");
   const id = useId();
@@ -84,20 +118,42 @@ export function EdaPage({
   const profileSource =
     sources.find((source) => source.id === activeSourceId) ??
     sources.find((source) => source.path === profile?.path);
+  const chartProfile = plotProfile === undefined ? profile : plotProfile;
+  const chartSource = plotSource ?? profileSource;
+  const overviewProfile =
+    !all && profile && (!profileSource || profileSource.path === profile.path)
+      ? profile
+      : null;
+  const sampleDatasets = chartProfile
+    ? [
+        asPlotDataset(
+          chartProfile,
+          chartSource?.alias ??
+            chartProfile.path.split(/[\\/]/).pop() ??
+            "Dataset",
+          chartSource?.id,
+        ),
+      ]
+    : [];
   const datasets = aggregate
-    ? (comparison?.datasets ?? [])
-    : profile
-      ? [
-          asPlotDataset(
-            profile,
-            profileSource?.alias ??
-              profile.path.split(/[\\/]/).pop() ??
-              "Dataset",
-            profileSource?.id,
-          ),
-        ]
-      : [];
-  const canShow = aggregate ? comparison !== null : profile !== null;
+    ? (comparison?.datasets ?? sampleDatasets)
+    : sampleDatasets;
+  const canShow =
+    section === "Explore"
+      ? sources.length > 0 ||
+        chartProfile !== null ||
+        comparison !== null ||
+        plotsLoading
+      : overviewProfile !== null || comparison !== null;
+  const overviewAggregate = aggregate && !overviewProfile;
+  const pendingPlots = plotsLoading || (aggregate && !comparison);
+  const displayedProfile =
+    section === "Overview" ? overviewProfile : chartProfile;
+  const pendingMessage =
+    plotStatus ??
+    (catalogState.status === "error"
+      ? catalogState.message
+      : "Preparing plot data…");
   return (
     <div className="eda-workspace">
       <div className="eda-toolbar">
@@ -138,6 +194,23 @@ export function EdaPage({
           )}
         </div>
         <div className="eda-toolbar-actions">
+          <label className="eda-select eda-plot-input">
+            <span>Plot input</span>
+            <select
+              aria-label="Plot input"
+              value={plotInput}
+              onChange={(event) =>
+                onPlotInput?.(
+                  event.target.value === "selection" ? "selection" : "dataset",
+                )
+              }
+            >
+              <option value="dataset">Dataset</option>
+              <option value="selection" disabled={!currentSelection}>
+                Current selection
+              </option>
+            </select>
+          </label>
           <label className="eda-select eda-coverage">
             <span>Plot data</span>
             <select
@@ -148,21 +221,26 @@ export function EdaPage({
               }
             >
               <option value="sample">Sample</option>
-              <option value="full">Full · all rows</option>
+              <option value="full">All · every row</option>
             </select>
           </label>
-          {aggregate && (
+          {(aggregate || plotInput === "selection") && (
             <button
               className="button secondary small"
               onClick={onCompareAll}
-              disabled={catalogState.status === "loading"}
+              disabled={
+                catalogState.status === "loading" ||
+                (plotInput === "selection" && (busy || !currentSelection))
+              }
             >
               <RefreshCw size={13} />
               {catalogState.status === "loading"
                 ? "Computing…"
-                : all
-                  ? "Refresh all"
-                  : "Refresh full"}
+                : plotInput === "selection"
+                  ? "Refresh selection"
+                  : all
+                    ? "Refresh all"
+                    : "Refresh full"}
             </button>
           )}
           {activeJob && (
@@ -249,17 +327,17 @@ export function EdaPage({
           className={
             section === "Explore"
               ? "eda-dashboard eda-explore-dashboard"
-              : aggregate
+              : overviewAggregate
                 ? "eda-catalog-overview"
                 : "eda-dashboard"
           }
         >
-          {section === "Overview" && aggregate ? (
+          {section === "Overview" && overviewAggregate ? (
             <>
               <h2>{all ? "All datasets" : "Full-data profile"}</h2>
               <p>
                 {coverage === "full"
-                  ? "Charts use all source rows. Point inspection is available in Sample mode; Full mode offers exact density grids."
+                  ? "All source rows contribute to charts, including full point and line plots."
                   : "Exact totals and bounded sample coverage. Datasets stay separate."}
               </p>
               <WorkflowTable
@@ -298,25 +376,37 @@ export function EdaPage({
               />
               <PreviewCard
                 key={`preview-${profile.dataset_id}`}
-                preview={preview ?? profile.preview}
-                onPage={onPage}
+                profile={profile}
+                busy={selectionBusy}
+                onAdd={onAddSelection}
+                onError={onError}
+                initialSelection={currentSelection}
+                onSelectionChange={onSelectionChange}
               />
             </>
           ) : (
             <>
               <DistributionCard
-                key={`distribution-${all ? "all" : coverage === "full" ? datasets[0]?.source_id : profile?.dataset_id}-${coverage}`}
+                chartContext={chartContext}
+                key={`distribution-${activeSourceId || profile?.dataset_id}`}
                 datasets={datasets}
                 coverage={coverage}
                 scatter={scatter}
                 onScatter={onScatter}
+                loading={pendingPlots}
+                loadingMessage={pendingMessage}
               />
               <RelationshipsCard
-                key={`relationships-${all ? "all" : coverage === "full" ? datasets[0]?.source_id : profile?.dataset_id}-${coverage}`}
+                chartContext={chartContext}
+                key={`relationships-${activeSourceId || profile?.dataset_id}`}
                 datasets={datasets}
                 coverage={coverage}
                 density={density}
                 onDensity={onDensity}
+                relationship={relationship}
+                onRelationship={onRelationship}
+                loading={pendingPlots}
+                loadingMessage={pendingMessage}
               />
             </>
           )}
@@ -368,19 +458,27 @@ export function EdaPage({
       {canShow && (
         <div
           className="eda-provenance"
-          title="Charts, duplicates, quantiles and category cardinality describe the bounded sample. Exact aggregates cover the complete dataset. The byte limit can affect sampling of very wide rows."
+          title={
+            coverage === "full"
+              ? "All rows from the selected plot input contribute to charts. Points that overlap can share a pixel."
+              : "Charts, duplicates, quantiles and category cardinality describe the bounded sample. Exact aggregates cover the selected input. The byte limit can affect sampling of very wide rows."
+          }
         >
           <span>
             {aggregate
               ? `${datasets.length} datasets · ${coverage === "full" ? "all source rows" : "bounded samples"} · no row joins`
-              : `Exact totals: ${profile!.row_count.toLocaleString()} rows · ${profile!.column_count} columns`}
+              : displayedProfile
+                ? `Exact totals: ${displayedProfile.row_count.toLocaleString()} rows · ${displayedProfile.column_count} columns`
+                : "Preparing plot input…"}
           </span>
           <span>
             {coverage === "full"
               ? "Full histograms, exact quantiles and correlations · bounded density display"
               : all
                 ? "Per dataset: up to 50,000 rows / 64 MiB · seed 42"
-                : `Sample: ${profile!.sampling.sampled_rows.toLocaleString()} rows · seed ${profile!.sampling.seed}`}
+                : displayedProfile
+                  ? `Sample: ${displayedProfile.sampling.sampled_rows.toLocaleString()} rows · seed ${displayedProfile.sampling.seed}`
+                  : "Choose a prepared dataset or selection"}
           </span>
         </div>
       )}

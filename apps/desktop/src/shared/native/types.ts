@@ -67,6 +67,13 @@ export type DataPreview = {
   total_rows: number;
   total_columns: number;
 };
+export type DatasetSelection = {
+  dataset_id: string;
+  rows: number[] | null;
+  row_range?: { start: number; end: number };
+  columns: string[];
+};
+export type SelectionDestination = "source" | "sample";
 export type CorrelationProfile = {
   columns: string[];
   values: number[][];
@@ -137,7 +144,15 @@ export type CatalogExploration = {
   failures: { source_id: string; alias: string; message: string }[];
 };
 export type PlotCoverage = "sample" | "full";
+export type PlotInput = "dataset" | "selection";
+export type RelationshipKind =
+  "scatter" | "bubble" | "pairplot" | "parallel" | "sequence";
+export type PlotRelationship = PlotScatter & {
+  kind: RelationshipKind;
+  features: string[];
+};
 export type PlotScatter = {
+  colors?: string[];
   x: string;
   y: string;
   coverage: PlotCoverage;
@@ -152,6 +167,23 @@ export type PlotScatter = {
     plotted_rows: number;
   }[];
   failures: CatalogExploration["failures"];
+};
+export type ChartKind = "scatter" | "line" | "bar" | "bubble";
+export type ChartAggregation =
+  "none" | "sum" | "mean" | "min" | "max" | "count";
+export type ChartSeries = {
+  label: string;
+  x: string;
+  y: string;
+  size: string | null;
+};
+export type ChartRequest = {
+  sources: CatalogEntry[];
+  series: ChartSeries[];
+  kind: ChartKind;
+  aggregation: ChartAggregation;
+  coverage: PlotCoverage;
+  options: ExecutionOptions;
 };
 export type DensityGrid = {
   source_id: string;

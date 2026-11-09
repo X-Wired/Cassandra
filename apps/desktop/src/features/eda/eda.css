@@ -1,4 +1,345 @@
-/* Overview has four cards; Explore gives two plot cards the full remaining height. */
+/* Overview has four cards; Data preview expands in place. Explore owns two plot cards. */
+.eda-configure-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.eda-chart-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #07090eb8;
+  backdrop-filter: blur(5px);
+}
+.eda-chart-dialog {
+  width: min(920px, 100%);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 90px #0009;
+}
+.eda-chart-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  padding: 18px 22px;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.eda-chart-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.eda-chart-dialog header p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.eda-chart-dialog-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.eda-chart-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.eda-chart-dialog input:not([type="checkbox"]),
+.eda-chart-dialog select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.eda-chart-dialog input:focus-visible,
+.eda-chart-dialog select:focus-visible,
+.eda-chart-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.eda-chart-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.eda-chart-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+.eda-chart-section-heading h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.eda-chart-dialog .eda-chart-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+}
+.eda-chart-checkbox input {
+  accent-color: var(--accent);
+  flex: 0 0 auto;
+}
+.eda-chart-shared-x {
+  max-width: 360px;
+}
+.eda-chart-series-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.eda-chart-series {
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.eda-chart-series legend {
+  padding: 0 6px;
+  color: var(--text);
+  font: 10px var(--mono);
+}
+.eda-chart-series > label:not(.eda-chart-checkbox) {
+  flex: 1 1 130px;
+}
+.eda-chart-series .eda-chart-checkbox {
+  align-self: center;
+}
+.eda-chart-help {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.eda-chart-column-list {
+  max-height: 280px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-content: start;
+  gap: 2px 12px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.eda-chart-column-list label {
+  padding: 9px;
+  border-radius: 4px;
+}
+.eda-chart-column-list label:has(input:checked) {
+  background: #a18afa16;
+  color: var(--text);
+}
+.eda-chart-column-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-chart-draft-summary {
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font: 10px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.eda-chart-error {
+  margin: 0;
+  color: var(--red);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.eda-chart-dialog > footer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+  padding: 14px 22px;
+  background: var(--panel2);
+}
+.eda-chart-applied {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.eda-chart-applied > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--muted);
+}
+.eda-chart-applied button {
+  flex: 0 0 auto;
+}
+.eda-configured-plot {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.eda-configured-native {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 5px;
+}
+.eda-configured-native > .eda-native-scatter,
+.eda-configured-native > .eda-plot-svg {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.eda-configured-native > small {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font: 9px var(--mono);
+}
+.eda-configured-native > .eda-chart-error {
+  max-height: 60px;
+  overflow: auto;
+}
+.eda-chart-legend {
+  flex: 0 0 auto;
+  max-height: 46px;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 5px 12px;
+  font-size: 9px;
+  color: var(--muted);
+}
+.eda-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-chart-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.eda-chart-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 10px;
+}
+.eda-chart-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.eda-chart-panel h3 {
+  margin: 0 0 6px;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-chart-panel > .eda-plot-svg {
+  flex: 1;
+  min-height: 0;
+}
+.eda-configured-error {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  gap: 10px;
+  font-size: 11px;
+}
+.eda-configured-density {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.eda-configured-density > .eda-plot-svg {
+  flex: 1;
+  min-height: 0;
+}
+.eda-configured-plot .eda-compact-matrix .scatter-cell {
+  position: relative;
+}
+.eda-configured-plot .eda-compact-matrix .scatter-cell > svg {
+  width: 100%;
+  height: 100%;
+}
+.eda-configured-plot .eda-compact-matrix .scatter-cell > small,
+.eda-configured-plot .eda-compact-matrix .scatter-cell > label {
+  position: absolute;
+  bottom: 0;
+  left: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 7px;
+}
+@media (max-width: 1000px) {
+  .eda-configure-button span {
+    display: none;
+  }
+  .eda-chart-backdrop {
+    padding: 12px;
+  }
+  .eda-chart-dialog {
+    max-height: calc(100dvh - 24px);
+  }
+}
 .eda-shell {
   height: var(--workbench-height, 100dvh);
   min-height: 0;
@@ -148,6 +489,237 @@
 .eda-workspace .eda-explore-dashboard {
   grid-template-rows: minmax(0, 1fr);
 }
+.eda-dashboard:has(> .eda-preview-card-expanded) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.eda-dashboard:has(> .eda-preview-card-expanded)
+  > .eda-card:not(.eda-preview-card-expanded) {
+  display: none;
+}
+.eda-preview-expand,
+.eda-grid-clear {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+}
+.eda-preview-expand:hover,
+.eda-grid-clear:hover:enabled {
+  color: var(--text);
+  border-color: var(--purple);
+}
+.eda-preview-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+}
+.eda-grid-toolbar,
+.eda-grid-pagers,
+.eda-grid-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.eda-grid-address {
+  min-width: 90px;
+  padding: 4px 7px;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  color: #d3c9ff;
+  font: 9px var(--mono);
+}
+.eda-grid-hint {
+  flex: 1;
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-grid-clear {
+  width: 22px;
+  height: 22px;
+  border: 0;
+}
+.eda-grid {
+  user-select: none;
+  touch-action: none;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+}
+.eda-grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.eda-grid .eda-grid-row-number {
+  width: 40px;
+  text-align: center;
+  padding: 0;
+}
+.eda-grid thead th {
+  height: 34px;
+  padding: 0;
+  background: #1d1c26;
+  border-right: 1px solid var(--line2);
+}
+.eda-grid th button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 9px var(--mono);
+  cursor: default;
+}
+.eda-grid th button > span {
+  font-size: 7px;
+  color: var(--faint);
+}
+.eda-grid th strong {
+  display: block;
+  max-width: 100%;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eda-grid tbody th {
+  height: 27px;
+  background: #1d1c26;
+  border-right: 1px solid var(--line2);
+}
+.eda-grid tbody td {
+  position: relative;
+  cursor: cell;
+  height: 27px;
+  border-right: 1px solid var(--line);
+}
+.eda-grid tbody td[aria-selected="true"] {
+  background: #a78bfa22;
+  color: #e9e3ff;
+}
+.eda-grid th.eda-grid-header-selected {
+  background: #a78bfa26;
+  color: #d5c7ff;
+}
+.eda-grid td::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 0 solid var(--purple);
+}
+.eda-grid td.range-top::before {
+  border-top-width: 2px;
+}
+.eda-grid td.range-bottom::before {
+  border-bottom-width: 2px;
+}
+.eda-grid td.range-left::before {
+  border-left-width: 2px;
+}
+.eda-grid td.range-right::before {
+  border-right-width: 2px;
+}
+.eda-grid td.range-bottom.range-right::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: var(--purple);
+  bottom: 0;
+  right: 0;
+}
+.eda-grid .eda-grid-active {
+  box-shadow: inset 0 0 0 1px #ded2ff;
+}
+.eda-grid td:focus-visible {
+  outline: 2px solid #ded2ff;
+  outline-offset: -2px;
+}
+.eda-grid-pagers > .bounded-pager {
+  flex: 1;
+  min-width: 0;
+  font-size: 8px;
+}
+.eda-grid-pagers > label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 8px;
+}
+.eda-grid-pagers input {
+  width: 64px;
+  padding: 3px 4px;
+  font: 9px var(--mono);
+}
+.eda-grid-footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.eda-grid-footer > span {
+  color: var(--muted);
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eda-selection-menu {
+  position: fixed;
+  z-index: 2000;
+  width: 196px;
+  padding: 4px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  background: var(--panel, #1b1b25);
+  color: var(--text);
+  box-shadow: 0 10px 30px #0009;
+  outline: none;
+}
+.eda-selection-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+}
+.eda-selection-menu button:hover:enabled,
+.eda-selection-menu button:focus-visible {
+  background: #a78bfa22;
+  outline: 1px solid var(--purple);
+  outline-offset: -1px;
+}
+.eda-selection-menu button:disabled {
+  opacity: 0.4;
+}
 .eda-expanded-plot {
   display: flex;
   flex: 1;
@@ -169,6 +741,9 @@
 }
 .eda-coverage {
   flex: 0 0 120px;
+}
+.eda-plot-input {
+  flex: 0 0 132px;
 }
 .eda-plot-svg {
   display: block;
@@ -1003,6 +1578,18 @@
   }
 }
 @media (max-width: 1200px) {
+  .eda-toolbar-actions {
+    gap: 7px;
+  }
+  .eda-toolbar-actions .eda-job-indicator > span:nth-child(2) {
+    display: none;
+  }
+  .eda-toolbar-actions .eda-plot-input {
+    flex-basis: 114px;
+  }
+  .eda-toolbar-actions .eda-coverage {
+    flex-basis: 104px;
+  }
   .eda-shell .sidebar {
     width: 210px;
     flex-basis: 210px;

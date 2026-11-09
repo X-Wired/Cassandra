@@ -25,6 +25,7 @@ vi.mock("../../shared/native/commands", () => ({
   native: {
     inspectSource: vi.fn(),
     readContract: vi.fn(),
+    discoverQualityContracts: vi.fn(),
     writeContract: vi.fn(),
   },
 }));
@@ -34,6 +35,7 @@ beforeEach(() => {
     makeQualitySource(path),
   );
   vi.mocked(native.writeContract).mockResolvedValue();
+  vi.mocked(native.discoverQualityContracts).mockResolvedValue([]);
 });
 function setup(
   overrides: Partial<ComponentProps<typeof QualityPage>> = {},
@@ -83,6 +85,50 @@ const details = () =>
   within(screen.getByRole("region", { name: "Selected check" }));
 const controls = () =>
   within(screen.getByRole("region", { name: "Column checks" }));
+
+it("imports root-folder YAML contracts from the catalog selector without a file dialog", async () => {
+  const imported = {
+    schema: { amount: "Float64" },
+    rules: [{ type: "not_null" as const, column: "amount" }],
+  };
+  vi.mocked(native.discoverQualityContracts).mockResolvedValue([
+    "D:/project/checks.yaml",
+    "D:/project/contracts/orders.yml",
+  ]);
+  vi.mocked(native.readContract).mockResolvedValue(imported);
+  const { contract } = setup({ contractRoot: "D:/project" });
+  await screen.findByRole("option", { name: "orders.yml" });
+  fireEvent.change(screen.getByLabelText("Catalog contract"), {
+    target: { value: "D:/project/contracts/orders.yml" },
+  });
+  await waitFor(() => expect(contract()).toEqual(imported));
+  expect(native.readContract).toHaveBeenCalledWith(
+    "D:/project/contracts/orders.yml",
+  );
+  expect(chooseFile).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh quality contracts" }),
+  );
+  await waitFor(() =>
+    expect(native.discoverQualityContracts).toHaveBeenCalledTimes(2),
+  );
+});
+
+it("retains current checks when a selected catalog contract cannot be imported", async () => {
+  vi.mocked(native.discoverQualityContracts).mockResolvedValue([
+    "D:/project/checks.yaml",
+  ]);
+  vi.mocked(native.readContract).mockRejectedValue(
+    new Error("Invalid contract YAML"),
+  );
+  const { contract, onError } = setup({ contractRoot: "D:/project" });
+  await screen.findByRole("option", { name: "checks.yaml" });
+  fireEvent.change(screen.getByLabelText("Catalog contract"), {
+    target: { value: "D:/project/checks.yaml" },
+  });
+  await waitFor(() => expect(onError).toHaveBeenCalled());
+  expect(contract()).toEqual(makeQualityContract());
+});
 
 it("loads a bounded source preview and connects columns, checks and row evidence", async () => {
   setup({ lastRun: makeQualityRun() });

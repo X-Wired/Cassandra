@@ -53,8 +53,6 @@ function setup(
           onClear={onClear}
           busy={false}
           preview={profile.preview}
-          previewBusy={false}
-          onPage={onPage}
           sources={sources}
           attached={attached}
           onAttached={onAttached}

@@ -24,7 +24,12 @@ import {
   type PlotDensityState,
   type PlotScatterState,
   scatterKey,
+  type PlotRelationshipState,
 } from "../features/eda/exploration";
+import {
+  selectionSource,
+  usePlotSelection,
+} from "../features/eda/usePlotSelection";
 import { PipelinePage } from "../features/pipelines/PipelinePage";
 import {
   PipelineOutputResults,
@@ -38,6 +43,9 @@ import type {
 import { ComparisonPage } from "../features/comparison/ComparisonPage";
 import { ProjectPage, RunDetails } from "../features/projects/ProjectPage";
 import { WorkspaceStart } from "../features/projects/WorkspaceStart";
+import { readRecentProjects } from "../features/projects/recentProjects";
+import { useRecentProjects } from "../features/projects/useRecentProjects";
+import { useProjectStartup } from "../features/projects/useProjectStartup";
 import { ImportSource } from "../features/catalog/ImportSource";
 import { SourceCatalog } from "../features/catalog/SourceCatalog";
 import { sourceAlias } from "../features/catalog/sourceAlias";
@@ -57,6 +65,8 @@ import {
   isPlotDensity,
   isPlotScatter,
   isWorkflowResponse,
+  isMetadata,
+  isPlotRelationship,
 } from "../shared/native/decode";
 import {
   defaultOptions,
@@ -84,6 +94,10 @@ import {
   type WorkflowRequest,
   type PlotCoverage,
   type PipelineOutputResult,
+  type DatasetSelection,
+  type SelectionDestination,
+  type PlotInput,
+  type RelationshipKind,
 } from "../shared/native/types";
 import { useJobs } from "../shared/jobs/useJobs";
 import { JobCenter } from "../shared/jobs/JobCenter";
@@ -133,15 +147,23 @@ const defaultEdaSettings: ProjectEdaSettings = {
 };
 export function App() {
   const [workspaceVersion, setWorkspaceVersion] = useState(0);
+  const [startupProject] = useState(() => readRecentProjects()[0]?.path ?? "");
   return (
     <Workbench
       key={workspaceVersion}
+      startupProject={workspaceVersion === 0 ? startupProject : ""}
       onReset={() => setWorkspaceVersion((version) => version + 1)}
     />
   );
 }
 
-function Workbench({ onReset }: { onReset: () => void }) {
+function Workbench({
+  onReset,
+  startupProject,
+}: {
+  onReset: () => void;
+  startupProject: string;
+}) {
   const [page, setPage] = useState<Page>("Overview");
   const { notifications, notify, dismiss, clear } = useNotifications();
   const onError = useCallback(
@@ -155,6 +177,23 @@ function Workbench({ onReset }: { onReset: () => void }) {
   );
   const { jobs, run, cancel, supersede, isActive, settleAll } =
     useJobs(onError);
+  const {
+    projects: recentProjects,
+    remember: rememberRecentProject,
+    rename: renameRecentProject,
+  } = useRecentProjects(onError);
+  const restoreProject = useRef<
+    ((root: string, loaded: OpenProject) => void) | null
+  >(null);
+  const {
+    opening: isRestoringProject,
+    pending: startupPending,
+    skip: skipStartup,
+  } = useProjectStartup(
+    startupProject,
+    (root, loaded) => restoreProject.current?.(root, loaded),
+    onError,
+  );
   const eda = usePreviewSession(onError),
     sqlSession = usePreviewSession(onError),
     pipelineSession = usePreviewSession(onError);
@@ -177,7 +216,25 @@ function Workbench({ onReset }: { onReset: () => void }) {
       null,
     );
   const [edaAll, setEdaAll] = useState(false);
+  const [selectionStarting, setSelectionStarting] = useState(false);
+  const [selectionRegistering, setSelectionRegistering] = useState(false);
+  const selectionPending = useRef(false);
   const [plotCoverage, setPlotCoverage] = useState<PlotCoverage>("sample");
+  const [plotInput, setPlotInput] = useState<PlotInput>("dataset");
+  const [edaSelection, setEdaSelection] = useState<DatasetSelection | null>(
+    null,
+  );
+  const selectedPlots = usePlotSelection(run, supersede, onError);
+  const currentPlotSelection =
+    edaSelection?.dataset_id === profile?.dataset_id ? edaSelection : null;
+  const selectionKey = JSON.stringify(currentPlotSelection);
+  const selectionProfile =
+    selectedPlots.state.status === "ready" &&
+    selectedPlots.state.key === selectionKey
+      ? selectedPlots.state.profile
+      : null;
+  const [plotRelationship, setPlotRelationship] =
+    useState<PlotRelationshipState>({ status: "idle" });
   const [plotDensity, setPlotDensity] = useState<PlotDensityState>({
     status: "idle",
   });
@@ -187,6 +244,7 @@ function Workbench({ onReset }: { onReset: () => void }) {
   const [catalogExploration, setCatalogExploration] =
     useState<CatalogExplorationState>({ status: "idle" });
   const [sql, setSql] = useState("SELECT * FROM data LIMIT 100"),
+    [sqlColumns, setSqlColumns] = useState<string[]>([]),
     [tables, setTables] = useState<string[]>([]),
     [sqlOutput, setSqlOutput] = useState("");
   const [queryHistory, setQueryHistory] = useState<QueryHistoryEntry[]>(
@@ -278,7 +336,8 @@ function Workbench({ onReset }: { onReset: () => void }) {
     [onError],
   );
   const workspacePending = useRef(false);
-  const [isWorkspaceBusy, setIsWorkspaceBusy] = useState(false);
+  const [isWorkspaceActionBusy, setIsWorkspaceBusy] = useState(false);
+  const isWorkspaceBusy = isWorkspaceActionBusy || isRestoringProject;
   const [isClosing, setIsClosing] = useState(false);
   const closingStatus = useRef<HTMLDivElement>(null);
   const workbenchSurface = useRef<HTMLDivElement>(null);
@@ -286,17 +345,20 @@ function Workbench({ onReset }: { onReset: () => void }) {
     if (workbenchSurface.current) workbenchSurface.current.inert = isClosing;
     if (isClosing) closingStatus.current?.focus();
   }, [isClosing]);
-  const workspaceAction = useCallback(async (action: () => Promise<void>) => {
-    if (workspacePending.current) return;
-    workspacePending.current = true;
-    setIsWorkspaceBusy(true);
-    try {
-      await action();
-    } finally {
-      workspacePending.current = false;
-      setIsWorkspaceBusy(false);
-    }
-  }, []);
+  const workspaceAction = useCallback(
+    async (action: () => Promise<void>) => {
+      if (workspacePending.current || startupPending.current) return;
+      workspacePending.current = true;
+      setIsWorkspaceBusy(true);
+      try {
+        await action();
+      } finally {
+        workspacePending.current = false;
+        setIsWorkspaceBusy(false);
+      }
+    },
+    [startupPending],
+  );
   const chooseDataset = useCallback(
     (destination: "EDA" | "SQL Lab" | "Single file" = "EDA") =>
       workspaceAction(async () => {
@@ -418,6 +480,9 @@ function Workbench({ onReset }: { onReset: () => void }) {
     });
     const payload = result.result;
     if (payload?.kind === "profile" && owner === "eda") {
+      setPlotInput("dataset");
+      setEdaSelection(null);
+      selectedPlots.clear();
       setActiveId(
         catalogRef.current.find((entry) => entry.path === payload.profile.path)
           ?.id ?? "",
@@ -432,7 +497,10 @@ function Workbench({ onReset }: { onReset: () => void }) {
         ]),
       }));
     }
-    if (payload?.kind === "query") sqlSession.adopt(payload.preview);
+    if (payload?.kind === "query") {
+      sqlSession.adopt(payload.preview);
+      setSqlColumns(result.run.result_schema.map(([name]) => name));
+    }
     if (payload?.kind === "validation") {
       const workflow = result.run.configuration;
       if (validationInput)
@@ -593,19 +661,164 @@ function Workbench({ onReset }: { onReset: () => void }) {
       });
       return;
     }
-    for (const owner of ["catalog", "density", "scatter"]) {
+    for (const owner of [
+      "catalog",
+      "density",
+      "scatter",
+      "relationship",
+      "plot_selection",
+    ]) {
       supersede(owner);
       requests.current.set(owner, (requests.current.get(owner) ?? 0) + 1);
     }
     stopPlotJobs();
     setEdaAll(false);
     setPlotCoverage("sample");
+    setPlotInput("dataset");
+    setEdaSelection(null);
+    selectedPlots.clear();
     setActiveId(entry.id);
     setQualityPath(entry.path);
     setPage("EDA");
     setProfile(null);
     eda.clear();
     launch("eda", { kind: "open_dataset", path: entry.path });
+  };
+  const addSelection = async (
+    destination: SelectionDestination,
+    selection: DatasetSelection,
+  ) => {
+    if (
+      selectionPending.current ||
+      selectionRegistering ||
+      isActive("selection")
+    )
+      return;
+    selectionPending.current = true;
+    setSelectionStarting(true);
+    const generation = (requests.current.get("selection") ?? 0) + 1;
+    requests.current.set("selection", generation);
+    const root = projectPath;
+    const edaGeneration = requests.current.get("eda");
+    try {
+      const alias = `${sourceAlias(profile?.path ?? "data")}_${destination}`;
+      const output = await saveFile(
+        `Add selected data as a ${destination}`,
+        `${alias}.parquet`,
+        ["parquet"],
+      );
+      if (!output || requests.current.get("selection") !== generation) return;
+      await run(
+        "selection",
+        () => native.exportSelection(selection, output),
+        (job) => {
+          setSelectionRegistering(true);
+          safe(async () => {
+            try {
+              if (job.status !== "succeeded") {
+                if (job.status === "cancelled") return;
+                throw new Error(
+                  job.error?.message ??
+                    job.message ??
+                    "Could not save selected data",
+                );
+              }
+              const source = decode(job.result, isMetadata, "selected dataset");
+              const currentCatalog = catalogRef.current;
+              const base = sourceAlias(source.path);
+              let name = base;
+              for (
+                let suffix = 2;
+                currentCatalog.some(
+                  (entry) => entry.alias.toLowerCase() === name.toLowerCase(),
+                );
+                suffix++
+              )
+                name = `${base}_${suffix}`;
+              const entry: CatalogEntry = {
+                id: crypto.randomUUID(),
+                alias: name,
+                path: source.path,
+                fingerprint: source.fingerprint,
+                read_options: source.read_options,
+              };
+              const nextCatalog = [...currentCatalog, entry];
+              catalogRef.current = nextCatalog;
+              setCatalog(nextCatalog);
+              setTables((current) => [...current, entry.id]);
+              setMetadata((current) => ({
+                ...current,
+                [source.path]: source.columns,
+              }));
+              setQualityPath(source.path);
+              setIsSingleFile(false);
+              notify({
+                type: "success",
+                title:
+                  destination === "sample" ? "Sample added" : "Source added",
+                description: `${name}: ${source.preview.total_rows.toLocaleString()} rows · ${source.columns.length} columns. Available in Pipelines, Data Quality and EDA.`,
+              });
+              const snapshot = workspaceSnapshot.current;
+              if (snapshot?.workspace)
+                await autosave.save({
+                  ...snapshot,
+                  catalog: nextCatalog,
+                  workspace: {
+                    ...snapshot.workspace,
+                    tables: [...snapshot.workspace.tables, entry.alias],
+                  },
+                });
+              if (
+                destination === "sample" &&
+                requests.current.get("selection") === generation &&
+                requests.current.get("eda") === edaGeneration
+              ) {
+                setEdaAll(false);
+                setPlotCoverage("sample");
+                setActiveId(entry.id);
+                setProfile(null);
+                eda.clear();
+                setPage("EDA");
+                const request: WorkflowRequest = {
+                  kind: "open_dataset",
+                  path: source.path,
+                  options: {
+                    ...options,
+                    row_limit: null,
+                    source_options: {
+                      ...options.source_options,
+                      [source.path]: source.read_options,
+                    },
+                  },
+                };
+                await run(
+                  "eda",
+                  () =>
+                    native.start(
+                      request,
+                      root
+                        ? { path: root, storage_mode: preferences.storage_mode }
+                        : undefined,
+                    ),
+                  (update) => {
+                    try {
+                      accept("eda", update, root);
+                    } catch (error) {
+                      onError(error);
+                    }
+                  },
+                );
+              }
+            } finally {
+              setSelectionRegistering(false);
+            }
+          });
+        },
+      );
+    } finally {
+      selectionPending.current = false;
+      setSelectionStarting(false);
+    }
   };
   const importSource = (alias: string, source: SourceMetadata) =>
     safe(async () => {
@@ -850,6 +1063,8 @@ function Workbench({ onReset }: { onReset: () => void }) {
           },
         }
       : null;
+  const workspaceSnapshot = useRef<ProjectManifest | null>(null);
+  workspaceSnapshot.current = workspaceProject();
   const saveWorkspace = () =>
     workspaceAction(async () => {
       if (project && projectPath) {
@@ -872,6 +1087,9 @@ function Workbench({ onReset }: { onReset: () => void }) {
       "catalog",
       "density",
       "scatter",
+      "selection",
+      "plot_selection",
+      "relationship",
     ]) {
       supersede(owner);
       requests.current.set(owner, (requests.current.get(owner) ?? 0) + 1);
@@ -888,6 +1106,10 @@ function Workbench({ onReset }: { onReset: () => void }) {
     setPlotCoverage("sample");
     setPlotDensity({ status: "idle" });
     setPlotScatter({ status: "idle" });
+    setPlotRelationship({ status: "idle" });
+    setPlotInput("dataset");
+    setEdaSelection(null);
+    selectedPlots.clear();
     setPipelineProfile(null);
     setPipelineJobId("");
     setQualityRun(null);
@@ -944,13 +1166,20 @@ function Workbench({ onReset }: { onReset: () => void }) {
     setExecutionPage(null);
     setPage("Overview");
     clear();
-    if (loaded)
+    if (loaded) {
       notify({
         type: "success",
         title: "Project opened",
         description: `${loaded.project.name} is ready to use.`,
       });
+      rememberRecentProject(root, loaded.project.name);
+    }
   };
+  restoreProject.current = restore;
+  useEffect(() => {
+    if (projectPath && project?.name)
+      renameRecentProject(projectPath, project.name);
+  }, [projectPath, project?.name, renameRecentProject]);
   const newProject = () =>
     safe(() =>
       workspaceAction(async () => {
@@ -977,6 +1206,13 @@ function Workbench({ onReset }: { onReset: () => void }) {
           await autosave.save();
           restore(path, await native.openProject(path));
         }
+      }),
+    );
+  const openRecentProject = (path: string) =>
+    safe(() =>
+      workspaceAction(async () => {
+        await autosave.save();
+        restore(path, await native.openProject(path));
       }),
     );
   const closeWorkspace = (exit = false) =>
@@ -1088,9 +1324,14 @@ function Workbench({ onReset }: { onReset: () => void }) {
       });
     });
 
-  const plotSources = edaAll
-    ? catalog
-    : catalog.filter((entry) => entry.id === activeId);
+  const plotSources =
+    plotInput === "selection"
+      ? selectionProfile
+        ? [selectionSource(selectionProfile)]
+        : []
+      : edaAll
+        ? catalog
+        : catalog.filter((entry) => entry.id === activeId);
   const plotOptions = { ...options, row_limit: null, source_snapshots: {} };
   const catalogSignature = JSON.stringify({
     sources: plotSources,
@@ -1104,6 +1345,15 @@ function Workbench({ onReset }: { onReset: () => void }) {
         [
           "density",
           "plot_density",
+          ...(!densityOnly
+            ? [
+                "relationship",
+                "plot_relationship",
+                "plot_chart",
+                "plot_selection",
+                "selection_dataset",
+              ]
+            : []),
           ...(!densityOnly ? ["scatter", "plot_scatter"] : []),
           ...(densityOnly ? [] : ["catalog", "catalog_exploration"]),
         ].includes(job.kind)
@@ -1114,11 +1364,22 @@ function Workbench({ onReset }: { onReset: () => void }) {
     all = edaAll,
     coverage = plotCoverage,
     sourceId = activeId,
+    input: PlotInput = plotInput,
+    preparedSource?: CatalogEntry,
   ) =>
     safe(async () => {
       const selectedSource =
         catalog.find((entry) => entry.id === sourceId) ?? catalog[0];
-      const sources = all ? catalog : selectedSource ? [selectedSource] : [];
+      const sources =
+        input === "selection"
+          ? preparedSource
+            ? [preparedSource]
+            : plotSources
+          : all
+            ? catalog
+            : selectedSource
+              ? [selectedSource]
+              : [];
       const signature = JSON.stringify({
         sources,
         options: plotOptions,
@@ -1130,6 +1391,7 @@ function Workbench({ onReset }: { onReset: () => void }) {
       requests.current.set("eda", (requests.current.get("eda") ?? 0) + 1);
       supersede("density");
       supersede("scatter");
+      supersede("relationship");
       requests.current.set(
         "scatter",
         (requests.current.get("scatter") ?? 0) + 1,
@@ -1139,11 +1401,13 @@ function Workbench({ onReset }: { onReset: () => void }) {
         (requests.current.get("density") ?? 0) + 1,
       );
       stopPlotJobs();
-      setEdaAll(all);
+      setEdaAll(input === "selection" ? false : all);
+      setPlotInput(input);
       setPlotCoverage(coverage);
       if (!all) setActiveId(selectedSource?.id ?? "");
       setPlotDensity({ status: "idle" });
       setPlotScatter({ status: "idle" });
+      setPlotRelationship({ status: "idle" });
       setCatalogExploration({ status: "loading" });
       try {
         const current = workspaceProject();
@@ -1300,6 +1564,120 @@ function Workbench({ onReset }: { onReset: () => void }) {
       }
     });
 
+  const prepareSelectedScope = (coverage = plotCoverage) => {
+    if (!currentPlotSelection) return;
+    stopPlotJobs();
+    for (const owner of ["catalog", "density", "scatter", "relationship"]) {
+      supersede(owner);
+      requests.current.set(owner, (requests.current.get(owner) ?? 0) + 1);
+    }
+    setPlotInput("selection");
+    setEdaAll(false);
+    setPlotCoverage(coverage);
+    setPlotDensity({ status: "idle" });
+    setPlotScatter({ status: "idle" });
+    setPlotRelationship({ status: "idle" });
+    setCatalogExploration({ status: "idle" });
+    selectedPlots.prepare(currentPlotSelection, (_profile, source) => {
+      if (coverage === "full")
+        compareScope(false, coverage, activeId, "selection", source);
+    });
+  };
+  const choosePlotInput = (input: PlotInput) => {
+    if (input === "selection") {
+      prepareSelectedScope();
+      return;
+    }
+    stopPlotJobs();
+    for (const owner of ["catalog", "density", "scatter", "relationship"]) {
+      supersede(owner);
+      requests.current.set(owner, (requests.current.get(owner) ?? 0) + 1);
+    }
+    selectedPlots.clear();
+    setPlotInput("dataset");
+    setPlotDensity({ status: "idle" });
+    setPlotScatter({ status: "idle" });
+    setPlotRelationship({ status: "idle" });
+    if (plotCoverage === "full" || edaAll)
+      compareScope(edaAll, plotCoverage, activeId, "dataset");
+    else setCatalogExploration({ status: "idle" });
+  };
+  const requestPlotRelationship = (
+    kind: RelationshipKind,
+    features: string[],
+    sourceIds: string[],
+  ) =>
+    safe(async () => {
+      const key = JSON.stringify({ kind, features, sourceIds });
+      const generation = (requests.current.get("relationship") ?? 0) + 1;
+      requests.current.set("relationship", generation);
+      supersede("relationship");
+      for (const job of jobs)
+        if (
+          ["relationship", "plot_relationship"].includes(job.kind) &&
+          ["running", "queued"].includes(job.status)
+        )
+          safe(() => cancel(job.jobId));
+      setPlotRelationship({ status: "loading", key });
+      try {
+        const sources = sourceIds.map((id) =>
+          plotSources.find((source) => source.id === id),
+        );
+        if (sources.some((source) => !source))
+          throw new Error("The plot dataset is no longer available");
+        const selected = sources.filter(
+          (source): source is CatalogEntry => source !== undefined,
+        );
+        await run(
+          "relationship",
+          () => native.plotRelationship(selected, plotOptions, kind, features),
+          (job) => {
+            try {
+              if (job.status !== "succeeded")
+                throw new Error(
+                  job.error?.message ??
+                    job.message ??
+                    "Relationship plot was cancelled",
+                );
+              const report = decode(
+                job.result,
+                isPlotRelationship,
+                "relationship plot",
+              );
+              if (
+                report.kind !== kind ||
+                JSON.stringify(report.features) !== JSON.stringify(features)
+              )
+                throw new Error(
+                  "Relationship plot does not match the requested features",
+                );
+              setPlotRelationship({
+                status: "ready",
+                key,
+                report,
+                signature: catalogSignature,
+              });
+            } catch (error) {
+              setPlotRelationship({
+                status: "error",
+                key,
+                message: errorMessage(error),
+              });
+              onError(error);
+            }
+          },
+        );
+      } catch (error) {
+        if (requests.current.get("relationship") !== generation) return;
+        setPlotRelationship({
+          status: "error",
+          key,
+          message: errorMessage(error),
+        });
+        throw error;
+      }
+    });
+
   const [executionPage, setExecutionPage] = useState<Page | null>(null);
   const isWorkflowPage =
     page !== "Overview" && page !== "EDA" && page !== "SQL Lab";
@@ -1313,6 +1691,10 @@ function Workbench({ onReset }: { onReset: () => void }) {
       onNew={newProject}
       onOpen={openProject}
       onSingle={() => safe(() => chooseDataset("Single file"))}
+      recentProjects={recentProjects}
+      onRecent={openRecentProject}
+      openingProject={isRestoringProject ? startupProject : null}
+      onSkipStartup={skipStartup}
     />
   );
   const sourceCatalogProps = {
@@ -1516,7 +1898,9 @@ function Workbench({ onReset }: { onReset: () => void }) {
     busy: isWorkspaceBusy || sourceImport !== null,
   };
   const handleFileAction = (action: FileMenuAction) => {
-    if (workspacePending.current || sourceImport) return;
+    if (startupPending.current && action === "exit") skipStartup();
+    if (workspacePending.current || startupPending.current || sourceImport)
+      return;
     switch (action) {
       case "new_project":
         newProject();
@@ -1563,6 +1947,7 @@ function Workbench({ onReset }: { onReset: () => void }) {
           </div>
           <button
             className="new-dataset"
+            disabled={isRestoringProject}
             onClick={() =>
               safe(() => chooseDataset(page === "SQL Lab" ? "SQL Lab" : "EDA"))
             }
@@ -1575,6 +1960,7 @@ function Workbench({ onReset }: { onReset: () => void }) {
               <button
                 key={destination}
                 className={`nav-item ${page === destination ? "selected" : ""}`}
+                disabled={isRestoringProject}
                 onClick={() => setPage(destination)}
               >
                 <Icon size={17} />
@@ -1672,35 +2058,84 @@ function Workbench({ onReset }: { onReset: () => void }) {
             {page === "EDA" && (
               <EdaPage
                 profile={profile}
-                preview={eda.preview}
+                currentSelection={currentPlotSelection}
+                onSelectionChange={setEdaSelection}
+                plotInput={plotInput}
+                onPlotInput={choosePlotInput}
+                plotProfile={
+                  plotInput === "selection" ? selectionProfile : undefined
+                }
+                plotSource={
+                  plotInput === "selection" && selectionProfile
+                    ? selectionSource(selectionProfile)
+                    : undefined
+                }
+                plotsLoading={plotInput === "selection" && !selectionProfile}
+                plotStatus={
+                  plotInput === "selection" &&
+                  selectedPlots.state.status === "error"
+                    ? selectedPlots.state.message
+                    : plotInput === "selection" &&
+                        selectedPlots.state.status !== "loading" &&
+                        !selectionProfile
+                      ? currentPlotSelection
+                        ? "Selection changed. Refresh selection to prepare its plots."
+                        : "Select a cell range in Data preview to prepare its plots."
+                      : undefined
+                }
+                relationship={
+                  plotRelationship.status === "ready" &&
+                  plotRelationship.signature !== catalogSignature
+                    ? { status: "idle" }
+                    : plotRelationship
+                }
+                onRelationship={requestPlotRelationship}
+                chartContext={{ sources: plotSources, options: plotOptions }}
                 sources={catalog}
                 activeSourceId={edaAll ? ALL_DATASETS : activeId}
                 sourceStates={sourceStates}
                 onSelectSource={(id) => {
                   if (id === ALL_DATASETS) {
-                    compareScope(true);
+                    selectedPlots.clear();
+                    setPlotInput("dataset");
+                    compareScope(true, plotCoverage, activeId, "dataset");
                     return;
                   }
                   const source = catalog.find((entry) => entry.id === id);
                   if (source) {
-                    if (plotCoverage === "full")
-                      compareScope(false, "full", id);
-                    else {
+                    if (plotCoverage === "full") {
+                      selectedPlots.clear();
+                      setPlotInput("dataset");
+                      compareScope(false, "full", id, "dataset");
+                    } else {
                       stopPlotJobs();
                       selectSource(source);
                     }
                   }
                 }}
-                busy={isActive(edaAll ? "catalog" : "eda")}
+                busy={
+                  isActive(edaAll ? "catalog" : "eda") ||
+                  isActive("plot_selection") ||
+                  (plotInput === "selection" &&
+                    selectedPlots.state.status === "loading")
+                }
                 catalogState={
                   catalogExploration.status === "ready" &&
                   catalogExploration.signature !== catalogSignature
                     ? { status: "idle" }
                     : catalogExploration
                 }
-                onCompareAll={() => compareScope()}
+                onCompareAll={() =>
+                  plotInput === "selection"
+                    ? prepareSelectedScope()
+                    : compareScope()
+                }
                 coverage={plotCoverage}
                 onCoverage={(coverage) => {
+                  if (plotInput === "selection") {
+                    prepareSelectedScope(coverage);
+                    return;
+                  }
                   if (coverage === "full" || edaAll)
                     compareScope(edaAll, coverage);
                   else {
@@ -1743,8 +2178,13 @@ function Workbench({ onReset }: { onReset: () => void }) {
                     : plotScatter
                 }
                 onScatter={requestPlotScatter}
+                onAddSelection={addSelection}
+                selectionBusy={
+                  selectionStarting ||
+                  selectionRegistering ||
+                  isActive("selection")
+                }
                 onOpen={chooseDataset}
-                onPage={(offset) => safe(() => eda.page(offset))}
                 onError={onError}
                 jobs={jobs}
                 onCancel={cancelJob}
@@ -1804,8 +2244,7 @@ function Workbench({ onReset }: { onReset: () => void }) {
                   queryHistory.some((entry) => entry.status === "running")
                 }
                 preview={sqlSession.preview}
-                previewBusy={sqlSession.busy}
-                onPage={(offset) => safe(() => sqlSession.page(offset))}
+                resultColumns={sqlColumns.length ? sqlColumns : undefined}
                 sources={catalog}
                 attached={tables}
                 onAttached={setTables}
@@ -1857,6 +2296,9 @@ function Workbench({ onReset }: { onReset: () => void }) {
                       }
                       key={projectPath}
                       contract={contract}
+                      contractRoot={
+                        projectPath || qualityPath.replace(/[^\\/]+$/, "")
+                      }
                       onChange={setContract}
                       path={contractPath}
                       onPath={setContractPath}
@@ -1899,7 +2341,7 @@ function Workbench({ onReset }: { onReset: () => void }) {
                 {page === "Pipelines" && (
                   <>
                     <PipelinePage
-                      catalog={project ? catalog : []}
+                      catalog={catalog}
                       sourceStates={sourceStates}
                       key={projectPath}
                       pipeline={pipeline}

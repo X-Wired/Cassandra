@@ -61,7 +61,7 @@ it("requests Rust scatter images for selected axes and dataset pages, including 
       })
       .getAttribute("src"),
   ).toBe(`data:image/png;base64,${report.png_base64}`);
-  expect(document.querySelector("circle")).toBeNull();
+  expect(document.querySelector(".eda-expanded-plot circle")).toBeNull();
   fireEvent.change(screen.getByLabelText("Scatter Y feature"), {
     target: { value: "profit" },
   });
@@ -177,7 +177,7 @@ it("keeps full coverage explicit and builds full density instead of substituting
     />,
   );
   expect(screen.getByText("FULL DATA")).toBeTruthy();
-  expect(screen.queryByRole("option", { name: "Scatter plot" })).toBeNull();
+  expect(screen.getByRole("option", { name: "Scatter plot" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Relationship view"), {
     target: { value: "Scatter density" },
   });
@@ -239,4 +239,35 @@ it("handles empty, constant and missing paired features without inventing observ
   expect(
     screen.getByText("At least two retained numeric features are needed."),
   ).toBeTruthy();
+});
+
+it("keeps every point and line view available in All mode and requests full native images", () => {
+  const onRelationship = vi.fn();
+  const datasets = [
+    { ...dataset(), coverage: "full" as const, pairplot: null },
+  ];
+  render(
+    <RelationshipsCard
+      datasets={datasets}
+      coverage="full"
+      density={{ status: "idle" }}
+      onDensity={vi.fn()}
+      onRelationship={onRelationship}
+    />,
+  );
+  for (const [view, kind, count] of [
+    ["Scatter plot", "scatter", 2],
+    ["Bubble plot", "bubble", 3],
+    ["Pairplot", "pairplot", 4],
+    ["Parallel coordinates", "parallel", 4],
+    ["Sample sequence", "sequence", 1],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText("Relationship view"), {
+      target: { value: view },
+    });
+    const [actualKind, features, ids] = onRelationship.mock.calls.slice(-1)[0];
+    expect(actualKind).toBe(kind);
+    expect(features).toHaveLength(count);
+    expect(ids).toEqual(["sales"]);
+  }
 });

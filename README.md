@@ -1,373 +1,296 @@
-# 📊 Cassandra EDAS (Exploratory Data Analysis Script)
+# Cassandra
 
-> A Rust command-line tool for exploratory data analysis and data engineering,
-> with a separate Python edition retained for legacy use. The Rust CLI reads
-> tabular formats, profiles data, runs SQL and validation contracts, and
-> supports ETL pipelines and format conversion.
+Cassandra is a desktop app for exploring, checking and preparing data on your
+computer. Open a spreadsheet or data file, spot missing values and duplicates,
+make charts, and export the results. For recurring work, save a project with your
+files, settings and run history. Your data stays on your device.
 
----
+[How to install](#how-to-install) · [How to use](#how-to-use) ·
+[What you can do](#what-you-can-do) · [Technical reference](#technical-reference)
 
-## 🦀 Rust Edition (High Performance with Polars)
+## How to install
 
-The tool has been converted to native Rust powered by **Polars** (the blazingly fast Arrow-based DataFrame library, serving as Rust's high-performance equivalent to Pandas) and **Plotters** for rendering visualizations.
+### Windows
 
-### Build and Run with Cargo
+If you already have `cassandra-desktop.exe`, double-click it to open Cassandra.
+
+To build the app, get a copy of this repository and open PowerShell in the folder
+that contains `build.ps1`. Install the [build prerequisites](#build-prerequisites),
+then run the build script and open the app.
+
+```powershell
+.\build.ps1
+.\bin\cassandra-desktop.exe
+```
+
+The script puts the desktop app and the optional command-line tool
+(`cassandra.exe`) in `bin/`.
+
+### macOS and Linux
+
+Install the [build prerequisites](#build-prerequisites) for your system. Start in
+the Cassandra folder and build the desktop package.
 
 ```bash
-# Run internal unit tests
-cargo run -- --run-tests
-
-# Run full EDA on a dataset
-cargo run -- path/to/dataset.csv
-
-# Run EDA and save visualizations and an automated HTML report
-cargo run -- path/to/dataset.csv --save-plots plots/ --run-report report.html
-
-# Compile release binary for maximum speed
-cargo build --release
-./target/release/cassandra path/to/dataset.csv
+cd apps/desktop
+npm ci
+npm run build:tauri
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the module overview, runtime data
-flow, configuration formats, and development guide.
+Open the app bundle or install the package from the location printed at the end
+of the build.
 
-On Windows, run `./build.ps1` from PowerShell to build the release CLI and
-desktop application. The script writes `bin/cassandra.exe` and
-`bin/cassandra-desktop.exe`. The desktop executable includes the frontend and
-runs without a development server. Building requires Rust, Node.js and the
-Windows Tauri prerequisites.
+## How to use
 
-### Supported Formats (Rust)
-- **CSV & TSV**: Native parsing via Polars; `--chunksize N` intentionally reads only the first N rows. Use `--batch-rows N` for complete-file batches.
-- **Parquet, Arrow IPC / Feather, and NDJSON**: Lazy scanner support where available.
-- **Excel (`.xlsx`, `.xls`, `.xlsm`, `.xlsb`)**: Read directly via Calamine into Polars DataFrames with automatic type inference.
-- **JSON**: Structured JSON array-of-objects and column-oriented JSON into Polars DataFrames.
+### Analyze your first file
 
-### Backend v2: complete-file batches and quality gates
+1. Open Cassandra. On the welcome screen, select **Or just open a single file**
+   and choose a CSV, Excel workbook or another supported file.
+2. In **Inspect and import source**, choose a sheet or change the separator if
+   needed. Click **Inspect source**, check the preview, then click **Open file**.
+3. In **EDA**, use **Overview** to check the data preview, missing values and
+   summary statistics. Switch to **Explore** for charts. Use **Configure chart**
+   to choose columns or add series, and **Plot data** to switch between a sample
+   and **All · every row**.
+4. To save your findings, open **Convert → Reports & charts**. Choose the dataset,
+   an **Interactive dashboard** or **Static summary**, and a report folder. Pick
+   a chart folder if you also want PNGs, then click **Generate EDA**. Open the HTML
+   report in a browser. It works offline.
 
-The CLI automatically selects batches above **1,000,000,000 bytes**, including
-known expanded Excel/Parquet sizes. Small-file commands keep their legacy
-presentation. New execution options select a versioned JSON workflow response:
+To chart part of a file, select cells in **Data preview** and set **Plot input**
+to **Current selection**. To reuse that range elsewhere, right-click it and
+choose **Add as a source** or **Add as a sample**. Cassandra saves the selection
+as a new Parquet file and adds it to your list of datasets.
+
+### Work with several files
+
+Choose **Create project** and select a dedicated folder. Add files or folders
+from **Overview**, or drop them onto **Project data**. Give the datasets names
+so you can find them in EDA, SQL Lab, Data Quality and Pipelines. Use
+**All · compare all datasets** in EDA to chart several sources side by side.
+
+Projects keep your settings and run history. **References** points to your
+original files. Choose **Snapshots** when you want saved runs to keep copies of
+their inputs for replay. The welcome screen lists your three recent projects,
+and Cassandra tries to reopen the last one at startup. Choose **Skip reopening**
+to start somewhere else.
+
+## What you can do
+
+| If you want to… | Open |
+| --- | --- |
+| See distributions, missing values or relationships between columns | **EDA**. Browse the data, expand its preview, select a range across pages, or build a chart with several series. |
+| Filter, group or join files using SQL | **SQL Lab**. Attach your datasets as tables, run a query, scroll through the results and export them. |
+| Check that IDs are unique or that required values are present | **Data Quality**. Create or pick a saved set of rules, then use **Save & validate** to see which checks failed and why. |
+| Repeat the same cleanup or export every time new data arrives | **Pipelines**. Arrange steps visually, configure one or more outputs and choose whether failed quality checks should block them. |
+| See what changed between two deliveries | **Compare**. Pick two files or a saved profile and inspect changes in columns, counts and distributions. |
+| Turn a folder of CSVs into Parquet or save a report | **Convert**. Choose the input, output format and destination. |
+| Check progress or stop a long run | **Record**. View queued and running jobs, request cancellation and open run reports. |
+
+**Files you can open** include Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), CSV,
+TSV, Parquet, JSON, JSON Lines and Arrow/Feather. **Convert** writes CSV,
+Parquet and Arrow IPC.
+
+### Use the command line
+
+If you built Cassandra on Windows, run the optional terminal tool from the
+Cassandra folder. Replace `orders.csv` with the path to your file.
+
+```powershell
+.\bin\cassandra.exe "C:\data\orders.csv"
+.\bin\cassandra.exe eda "C:\data\orders.csv" --interactive-report "C:\data\orders.html"
+.\bin\cassandra.exe --help
+```
+
+## Technical reference
+
+### Build prerequisites
+
+- **Rust and Cargo** with support for edition 2024.
+- **Node.js and npm** for the desktop app. CI uses Node.js 24.
+- **Platform dependencies** for desktop builds, including Microsoft C++ Build
+  Tools and WebView2 on Windows. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+
+Use `npm run tauri dev` in `apps/desktop` to run the app in development mode.
+The Windows script builds two release executables and embeds the frontend in the
+app. To build only the CLI on any platform, run `cargo build --locked --release`
+from the repository root. The default output is `target/release/cassandra`
+(`cassandra.exe` on Windows).
+
+### CLI examples
+
+From the repository root, `cargo run --` passes the remaining arguments to
+Cassandra. The same arguments work with the compiled executable.
 
 ```bash
-cargo run -- convert large.csv output.parquet --compression zstd --run-json run.json
-cargo run -- eda data.csv --execution-mode chunked --batch-rows 32768
-cargo run -- pipeline pipeline.yaml --inspect-execution
-```
+# Profile a file or pick an Excel sheet
+cargo run -- eda data/orders.csv --separator ";" --parse-errors strict
+cargo run -- eda data/workbook.xlsx --sheet Orders
 
-Modes are `auto`, `in_memory`, and `chunked`. `--temp-dir` selects Cassandra's
-temporary parent. Chunked EDA separates exact full-data aggregates from a
-reproducible sample; sampled duplicates/cardinality are never presented as full
-counts. JSON and modern Excel have incremental normalization readers. Large
-legacy `.xls` files require conversion. Exact pipeline medians, winsorization,
-mode and deduplication use global computation with disk support.
+# Export a static HTML report, an interactive report and PNG charts
+cargo run -- eda data/orders.parquet --report summary.html --interactive-report dashboard.html --save-plots plots
 
-Pipelines can validate their transformed result before publishing:
+# Query a single file, or register several named tables with --table NAME=FILE
+cargo run -- query "SELECT status, COUNT(*) FROM data GROUP BY status" --file data/orders.csv
+cargo run -- query "SELECT * FROM orders LIMIT 100" --table orders=data/orders.parquet --output sample.csv
 
-```yaml
-quality:
-  contract: contracts/orders.yaml
-  mode: enforce # report publishes while retaining violations
-```
-
-Failed enforced contracts retain a useful report and leave the previous sink
-intact. The desktop consumes native v2 workflows through a typed, runtime-validated bridge. See [the backend-to-GUI handoff](docs/BACKEND_GUI_HANDOFF.md)
-for DTOs, resource settings, compatibility, actual limitations and verification.
-
-Run the opt-in large-file checks after `cargo build --release` with
-`python tools/benchmark_backend.py --executable target/release/cassandra.exe --profile release`;
-they are separate from unit tests.
-Measured 1.2 GB / 5 GB results and full execution reports are recorded in
-[the verification handoff](docs/BACKEND_GUI_HANDOFF.md#resultados-medidos-12-gb-y-5-gb).
-
----
-
-## 🐍 Python Edition
-
-### Requirements
-
-Install Python dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-### Usage
-
-```bash
-python Cassandra.py path/to/your/data.csv
-```
-
----
-
-## Command-Line Options
-
-The Rust EDA command supports these legacy flags:
-
-| Flag                | Description |
-|---------------------|-------------|
-| `--run-overview`    | Show dataset info (shape, columns, head/tail, null counts, missing values %) |
-| `--run-stats`       | Show descriptive stats (mean, std, min, quartiles, max), skewness, kurtosis, and duplicates |
-| `--run-plots`       | Generate correlation heatmap and additional visualizations |
-| `--save-plots DIR`  | Save plots to a directory instead of displaying/skipping them |
-| `--chunksize N`     | Read only the first N rows; independent of processing batch size |
-| `--run-report FILE` | Output an automated HTML EDA report |
-| `--run-tests`       | Run internal test suite and exit |
-
----
-
-## Command Reference
-
-Run these from the repository root. The `--` after `cargo run` separates Cargo's
-options from Cassandra's command-line arguments.
-
-~~~bash
-# Build and test the Rust application
-cargo build
-cargo test
-
-# Legacy EDA syntax (runs the full analysis by default)
-cargo run -- data/orders.csv
-cargo run -- data/orders.csv --run-overview --run-stats
-cargo run -- data/orders.csv --run-plots --save-plots output/plots
-cargo run -- data/orders.csv --run-report output/report.html
-
-# EDA subcommand; can create a static report, an interactive report, or both
-cargo run -- eda data/orders.parquet --report output/summary.html
-cargo run -- eda data/orders.parquet --interactive-report output/dashboard.html
-cargo run -- eda data/orders.parquet --save-plots output/plots --interactive-report output/dashboard.html
-
-# SQL against a preloaded file or a file path in a FROM clause
-cargo run -- query "SELECT COUNT(*) AS rows FROM data" --file data/orders.csv
-cargo run -- query "SELECT status, COUNT(*) FROM 'data/orders.parquet' GROUP BY status"
-cargo run -- query "SELECT * FROM data LIMIT 100" --file data/orders.csv --output output/sample.csv
-cargo run -- query "SELECT * FROM data" --file data/orders.csv --output output/orders.parquet
-
-# Contract validation; --strict returns exit code 1 for a failed rule or schema check
+# Validate, run a pipeline, convert a folder tree and compare two deliveries
 cargo run -- validate data/orders.csv --rules contracts/orders.yaml --strict
-
-# Run a YAML ETL pipeline
-cargo run -- pipeline pipelines/daily-orders.yaml
-
-# Convert one file or recursively convert a directory tree
-cargo run -- convert data/orders.csv output/orders.parquet --to parquet --compression zstd
-cargo run -- convert raw/ processed/ --to parquet --compression snappy
-cargo run -- convert raw/ lake/ --to parquet --partition-by year,region
-
-# Run the Rust test suite or the built-in test command
-cargo test
-cargo run -- --run-tests
-
-# Inspect top-level or subcommand options
-cargo run -- --help
-cargo run -- validate --help
-~~~
-
-Supported `convert --to` targets are `parquet`, `ipc` (also `arrow`), and
-`csv`. Compression applies to Parquet output and accepts `snappy`, `zstd`, or
-`uncompressed`. Partitioning is Parquet-only.
-
----
-
-## Examples
-
-### 1. Run full EDA:
-```bash
-cargo run -- data/myfile.csv
+cargo run -- pipeline pipelines/daily-orders.yaml --run-json run.json
+cargo run -- convert raw/ processed/ --to parquet --compression zstd
+cargo run -- compare data/before.parquet data/after.parquet --output comparison.json
 ```
 
-### 2. Only show overview:
-```bash
-cargo run -- data/myfile.csv --run-overview
-```
+Legacy EDA syntax accepts a file directly with `--run-overview`, `--run-stats`,
+`--run-plots`, `--save-plots` and `--run-report`. `--run-tests` runs the built-in
+Rust suites. SQL also accepts file paths in `FROM`/`JOIN`. Export formats are
+chosen by extension (`.csv`, `.parquet`, `.ipc` or `.arrow`). Directory conversion
+keeps relative paths. Parquet supports Snappy, Zstd, uncompressed output and
+Hive-style partitioning via `--partition-by`. Use a dedicated destination for a
+partitioned export because publication replaces the whole output directory.
 
-### 3. Run overview + plots and save them:
-```bash
-cargo run -- data/myfile.csv --run-overview --run-plots --save-plots outputs/
-```
+### Contracts and pipelines
 
-### 4. Generate an automated HTML report:
-```bash
-cargo run -- data/myfile.csv --run-report eda_report.html
-```
-
-### 5. Handle large CSVs with chunking:
-```bash
-cargo run -- data/large_dataset.csv --chunksize 100000
-```
-
-### 6. Run internal test suite:
-```bash
-cargo run -- --run-tests
-```
-
-### 7. Query datasets with SQL:
-```bash
-# Files named directly after FROM/JOIN are registered as transient SQL tables
-cargo run -- query "SELECT department, COUNT(*) FROM 'data/employees.parquet' GROUP BY department"
-
-# Preload one file as the `data` table; results print as a terminal table
-cargo run -- query "SELECT COUNT(*) AS rows FROM data" --file data/myfile.csv
-
-# Register multiple datasets under explicit table names
-cargo run -- query "SELECT department, COUNT(*) FROM employees GROUP BY department" --table employees=data/employees.parquet
-
-# Save query results as CSV or Parquet (the output extension selects the format)
-cargo run -- query "SELECT * FROM data LIMIT 100" --file data/myfile.csv --output outputs/sample.csv
-cargo run -- query "SELECT * FROM data" --file data/myfile.csv --output outputs/sample.parquet
-```
-
-### 8. Validate a dataset against a contract
-
-`--rules` accepts JSON or YAML. The optional `schema` mapping checks for missing,
-unexpected, and changed-type columns. Rule failures are reported as JSON; add
-`--strict` to return exit code 1 when a rule or schema check fails.
+Contracts are JSON or YAML. They can declare an expected `schema` and rules such
+as `not_null`, `unique`, `min_value`, `max_value`, `regex`, `allowed_set`,
+`row_count` and `null_ratio_max`. `--strict` exits with code 1 for failed checks
+and retains the report. Desktop validation can show bounded examples of failed
+rows. Data Quality discovers valid YAML contracts in the project or source
+folder and can import a separate contract file.
 
 ```yaml
 # contracts/orders.yaml
-schema:
-  order_id: int64
-  amount: float64
-  status: string
 rules:
-  - type: not_null
-    column: order_id
-  - type: unique
-    column: order_id
-  - type: min_value
-    column: amount
-    value: 0
-  - type: regex
-    column: status
-    pattern: "^(open|closed)$"
-  - type: allowed_set
-    column: status
-    values: [open, closed]
+  - {type: not_null, column: order_id}
+  - {type: unique, column: order_id}
+  - {type: min_value, column: amount, value: 0}
+  - {type: row_count, min: 1}
 ```
-
-```bash
-cargo run -- validate data/orders.csv --rules contracts/orders.yaml --strict
-```
-
-Supported rules are `not_null`, `unique`, `min_value`, `max_value`, `regex`,
-`allowed_set`, `row_count` (inclusive optional `min`/`max`), and
-`null_ratio_max` (`column`, `value` from 0 to 1). Nulls are ignored by value rules unless `not_null` is also
-specified.
-
-### 9. Run a YAML ETL pipeline
-
-Source paths and the sink path are resolved relative to the pipeline file.
-Joins support `inner`, `left`, and `full`; omit `how` for an inner join.
 
 ```yaml
-name: daily-orders
+# pipelines/daily-orders.yaml
 sources:
   - name: orders
-    path: orders.csv
-  - name: customers
-    path: customers.parquet
-joins:
-  - left: orders
-    right: customers
-    on: [customer_id]
-    how: left
+    path: ../data/orders.csv
 transformations:
-  - action: filter
-    column: amount
-    op: gt
-    value: 0
-  - action: cast
-    column: amount
-    to: float64
-  - action: impute
-    column: amount
-    strategy: median
-  - action: winsorize
-    column: amount
-    lower: 0.01
-    upper: 0.99
-  - action: derive
-    column: amount_with_tax
-    expression: amount * 1.16
+  - {action: cast, column: amount, to: float64}
+  - {action: filter, column: amount, op: gt, value: 0}
+  - {action: drop_duplicates, columns: [order_id]}
 sink:
-  path: output/orders.parquet
+  path: ../output/orders.parquet
   compression: zstd
-  partition_by: [region]
+quality:
+  contract: ../contracts/orders.yaml
+  mode: enforce
 ```
 
-Available transformations include structured filters (`eq`, `ne`, `gt`, `gte`,
-`lt`, `lte`), casts, SQL-style derived expressions, Winsorization, null
-imputation (`constant`, `mean`, `median`, `mode`), `drop_nulls`,
-`drop_duplicates`, and `limit`. Winsorization defaults to the 1st and 99th
-percentiles. The sink writes Snappy, Zstd, or uncompressed Parquet in
-Hive-style directories when partition columns are configured.
+Paths resolve relative to the pipeline file. Pipelines support inner, left and
+full joins, filters, casts, derived columns, imputation, Winsorization, null
+removal, deduplication and limits. The desktop editor offers a visual flow, an
+ordered recipe, undo/redo and advanced JSON for imported joins. JSON drafts take
+effect when you select **Apply JSON**.
+
+Optional `outputs` define named branches, each with a sink, a shared step prefix
+(`from_step`), branch operations and a quality gate. `enforce` blocks publication
+of all outputs if any enforced gate fails. `report` retains violations and
+allows publication. Once writes begin, each output is published independently.
+
+### Large files and statistics
+
+| Option | Behavior |
+| --- | --- |
+| `--execution-mode auto` | Uses chunked execution when source totals or known expanded sizes exceed 1,000,000,000 bytes. |
+| `--execution-mode in_memory` or `chunked` | Selects the processing mode explicitly. |
+| `--batch-rows N` | Sets the processing batch size. Default is 65,536 rows. |
+| `--chunksize N` | Limits EDA to the first N rows. |
+| `--temp-dir DIR` | Sets the parent folder for temporary files. |
+| `--inspect-execution` | Estimates the required work before execution. |
+| `--run-json FILE` | Saves the versioned result and run report. For `compare`, it saves the comparison report. |
+
+V2 reads CSV/TSV, JSON and modern Excel incrementally where needed. Large legacy
+`.xls` workbooks require conversion. Chunked pipelines compute medians,
+quantiles, mode and deduplication across the full input using temporary disk
+space. Chunked SQL rejects plans it cannot execute with bounded processing.
+The runtime reads memory, temporary storage and job limits from environment
+settings. Cancellation takes effect at supported processing boundaries.
+[Backend execution and resource limits](docs/BACKEND_GUI_HANDOFF.md)
+
+Profiles separate full-data metrics from reproducible sample metrics. Sampling
+uses seed 42 and retains up to 50,000 rows within an estimated 64 MiB budget.
+Comparison reports combine full-data counts and numeric aggregates with sampled
+cardinality and distribution evidence. Pearson correlations align finite pairs by
+row. Skewness and excess
+kurtosis use sample corrections. Undefined statistics display **N/A**, and nulls
+are counted separately from non-finite numbers.
+
+EDA selection export uses the original typed values. A range can also serve as
+temporary chart input. Chart configuration supports up to 12 visible XY series,
+shared or separate X axes, bubble sizes, line/bar aggregations, and overlays or
+paged panels. Full coverage uses every applicable row, with binned distributions
+and bounded images for relationship plots. SQL Lab loads visible result rows and
+columns on demand, including columns beyond the first 100.
+
+### Project storage and replay
+
+Projects store settings in `project.json` and keep run reports and bounded
+samples under `runs/`. **References** tracks source paths, size and modification
+time for replay. **Snapshots** stores complete inputs under `snapshots/`,
+deduplicates by SHA-256 and verifies integrity before replay. Saved profile
+samples support comparison after restart. Replay uses the recorded output paths
+and quality gates. [Project storage and replay guide](docs/WORKBENCH_GUIDE.md)
+
+### Development and verification
+
+The shared Rust/Polars engine serves both the CLI and the Tauri 2 desktop app.
+React and TypeScript handle the desktop interface. The bridge validates native
+responses, and long operations run in background jobs with independent result
+sessions. The desktop adapter has its own Cargo manifest.
+
+Run the engine and native adapter checks from the repository root.
 
 ```bash
-cargo run -- pipeline pipelines/daily-orders.yaml
+cargo fmt --all -- --check
+cargo clippy --all-targets
+cargo test
+cargo build
+node tools/check_backend_wire.mjs
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 ```
 
-### 10. Convert one file or a directory tree
-
-Directory inputs are converted recursively, preserving relative paths and
-changing each file extension to the target format. Parquet supports compression
-and partitioning; partitioned file inputs use the output path as a directory.
+Run the frontend checks from `apps/desktop`.
 
 ```bash
-cargo run -- convert raw/ processed/ --to parquet --compression zstd
-cargo run -- convert raw/orders.csv processed/orders/ --to parquet --partition-by region
-```
-
-### 11. Generate a self-contained interactive EDA report
-
-The report embeds responsive SVG charts and needs no CDN or network connection.
-
-```bash
-cargo run -- eda data/orders.parquet --interactive-report reports/orders.html
-```
-
----
-
-## Output Plots
-
-If `--save-plots DIR` is specified:
-
-- `correlation_heatmap.png` – Matrix heatmap with coolwarm gradient and annotated correlation coefficients
-- `[feature]_distribution.png` – Binned histogram distribution for each numerical feature
-- `[feature]_boxplot.png` – Boxplot showing median, IQR quartiles, whiskers, and outlier points
-- `pairplot.png` – Multi-panel feature scatter matrix (for datasets with $\ge 2$ numerical features and < 5,000 rows)
-- `missing_values_matrix.png` – Visual completeness matrix showing data presence vs. nulls across rows and columns
-
----
-
-## Contribution
-
-Feel free to fork, improve, or extend the script. Pull requests are welcome!
-
-
-## Desktop workbench improvements
-
-The GUI now supports multiple named datasets, explicit import options, v2
-execution settings, independent SQL/EDA/pipeline previews, visual pipeline and
-contract editors, hybrid dataset comparisons, and saved local projects. Storage
-is configurable globally and per project: source references or complete verified
-snapshots. Saved profiles retain bounded samples for comparisons after restart.
-
-```powershell
-cargo run -- eda data.csv --separator ";" --parse-errors strict
-cargo run -- eda workbook.xlsx --sheet Orders
-cargo run -- compare previous.parquet current.parquet --execution-mode chunked --output comparison.json
-
-cd apps/desktop
 npm ci
 npm run lint
 npm test
 npm run build
-npm run tauri dev
+npm run test:assets
 ```
 
-Pearson now preserves row alignment when values are missing. Asymmetry and
-sample excess kurtosis use corrected formulas. Undefined statistics display
-`N/A`; profiles distinguish actual nulls from non-finite numeric values.
+The wire check runs the built CLI against the frontend decoders. CI covers
+Windows, macOS and Linux. The opt-in large-file benchmark is available through
+`tools/benchmark_backend.py`. The recorded 1.2 GB and 5 GB measurements are
+historical. [Benchmark data](docs/backend-benchmarks.json)
 
-See [the workbench guide](docs/WORKBENCH_GUIDE.md) for storage, replay, IPC
-additions, limitations, tests and the Windows sandbox TEMP workaround.
+### Development history
+
+Commit `2e95206` (November 7, 2026) added the shared Rust engine, command-line
+workflows, desktop app, local projects, build scripts and automated checks.
+The `2.0` commit adds range selection and export, plots from
+selections, chart configuration and full-data relationship plots, scrollable
+SQL results, startup project restoration and contract discovery.
+
+### Legacy Python edition
+
+The original Python EDA script remains available separately.
+
+```bash
+pip install -r requirements.txt
+python Cassandra.py path/to/data.csv
+```
+
+### Further documentation
+
+- Module boundaries, native commands and verification. [Architecture guide](ARCHITECTURE.md)
+- Statistical policy, storage, replay and source options. [Workbench guide](docs/WORKBENCH_GUIDE.md)
+- Batch execution, quality gates, resource budgets and benchmarks. [Backend handoff](docs/BACKEND_GUI_HANDOFF.md)

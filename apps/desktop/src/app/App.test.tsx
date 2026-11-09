@@ -7,6 +7,11 @@ import {
   within,
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
+import {
+  readRecentProjects,
+  RECENT_PROJECTS_KEY,
+} from "../features/projects/recentProjects";
 import { App } from "./App";
 import {
   chooseDataFiles,
@@ -37,6 +42,7 @@ import {
   defaultPipeline,
   type FileMenuAction,
   type JobUpdate,
+  type OpenProject,
 } from "../shared/native/types";
 vi.mock("../features/pipelines/PipelineCanvas", () => ({
   PipelineCanvas: () => <div>Pipeline canvas surface</div>,
@@ -59,12 +65,18 @@ vi.mock("../shared/native/commands", () => ({
     cancel: vi.fn(),
     inspectSource: vi.fn(),
     readContract: vi.fn(),
+    discoverQualityContracts: vi.fn(),
     writeContract: vi.fn(),
     start: vi.fn(),
     replayRun: vi.fn(),
     exploreCatalog: vi.fn(),
     plotDensity: vi.fn(),
     plotScatter: vi.fn(),
+    plotRelationship: vi.fn(),
+    plotChart: vi.fn(),
+    openSelection: vi.fn(),
+    selectionPreview: vi.fn(),
+    exportSelection: vi.fn(),
     compare: vi.fn(),
     inspect: vi.fn(),
     subscribeFileDrop: vi.fn(),
@@ -82,6 +94,7 @@ beforeEach(() => {
   vi.mocked(native.subscribeFileDrop).mockResolvedValue(vi.fn());
   vi.mocked(native.saveProject).mockResolvedValue();
   vi.mocked(native.writeContract).mockResolvedValue();
+  vi.mocked(native.discoverQualityContracts).mockResolvedValue([]);
   vi.mocked(native.capabilities).mockResolvedValue({
     schema_version: 2,
     large_file_bytes: 1000000000,
@@ -109,6 +122,160 @@ beforeEach(() => {
   });
   vi.mocked(native.confirmProjectClose).mockResolvedValue("cancel");
   vi.mocked(native.exitApplication).mockResolvedValue();
+});
+
+it("reopens the latest project once at startup under StrictMode and shows three recents after closing", async () => {
+  localStorage.setItem(
+    RECENT_PROJECTS_KEY,
+    JSON.stringify([
+      { path: "D:/latest", name: "Latest", openedAt: 3 },
+      { path: "D:/second", name: "Second", openedAt: 2 },
+      { path: "D:/third", name: "Third", openedAt: 1 },
+    ]),
+  );
+  const opening = deferred<OpenProject>();
+  vi.mocked(native.openProject).mockReturnValueOnce(opening.promise);
+  render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+  await waitFor(() => expect(native.openProject).toHaveBeenCalledTimes(1));
+  expect(native.openProject).toHaveBeenCalledWith("D:/latest");
+  expect(
+    screen.getByRole("heading", { name: "Opening recent project…" }),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open project" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(chooseDirectory).not.toHaveBeenCalled();
+  await act(async () =>
+    opening.resolve({
+      project: { ...makeProject(), name: "Latest restored" },
+      sources: [],
+    }),
+  );
+  await screen.findByRole("region", { name: "Project configuration" });
+  expect(screen.queryByRole("region", { name: /Recent projects/ })).toBeNull();
+  act(() => emitMenu("close_project"));
+  const recent = await screen.findByRole("region", { name: /Recent projects/ });
+  expect(
+    within(recent)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual([
+    "Open recent project Latest restored",
+    "Open recent project Second",
+    "Open recent project Third",
+  ]);
+  expect(native.openProject).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByRole("heading", { name: "Open a project or file" }),
+  ).toBeTruthy();
+});
+
+it("leaves the welcome screen usable when startup restoration fails and opens an older recent directly", async () => {
+  localStorage.setItem(
+    RECENT_PROJECTS_KEY,
+    JSON.stringify([
+      { path: "D:/missing", name: "Missing", openedAt: 3 },
+      { path: "D:/available", name: "Available", openedAt: 2 },
+      { path: "D:/third", name: "Third", openedAt: 1 },
+    ]),
+  );
+  vi.mocked(native.openProject)
+    .mockRejectedValueOnce(new Error("Project folder was moved"))
+    .mockResolvedValueOnce({
+      project: { ...makeProject(), name: "Available" },
+      sources: [],
+    });
+  render(<App />);
+  const failure = await screen.findByRole("alert", { name: "Action failed" });
+  expect(failure.textContent).toContain(
+    "Could not reopen recent project D:/missing",
+  );
+  const recent = screen.getByRole("region", { name: /Recent projects/ });
+  const available = within(recent).getByRole("button", {
+    name: "Open recent project Available",
+  });
+  await waitFor(() => expect(available).toHaveProperty("disabled", false));
+  fireEvent.click(available);
+  await screen.findByRole("region", { name: "Project configuration" });
+  expect(native.openProject).toHaveBeenLastCalledWith("D:/available");
+  expect(chooseDirectory).not.toHaveBeenCalled();
+  expect(readRecentProjects().map((project) => project.path)).toEqual([
+    "D:/available",
+    "D:/missing",
+    "D:/third",
+  ]);
+});
+
+it("persists a newly created project and reopens it on a new application mount", async () => {
+  const loaded = {
+    project: { ...makeProject(), name: "Created project" },
+    sources: [],
+  };
+  vi.mocked(chooseDirectory).mockResolvedValueOnce("D:/created");
+  vi.mocked(native.createProject).mockResolvedValueOnce(loaded);
+  vi.mocked(native.openProject).mockResolvedValueOnce(loaded);
+  const first = render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+  await screen.findByRole("region", { name: "Project configuration" });
+  expect(readRecentProjects()[0]).toMatchObject({
+    path: "D:/created",
+    name: "Created project",
+  });
+  fireEvent.change(screen.getByLabelText("Project name"), {
+    target: { value: "Renamed project" },
+  });
+  await waitFor(() =>
+    expect(readRecentProjects()[0].name).toBe("Renamed project"),
+  );
+  first.unmount();
+  render(<App />);
+  await screen.findByRole("region", { name: "Project configuration" });
+  expect(native.openProject).toHaveBeenCalledTimes(1);
+  expect(native.openProject).toHaveBeenCalledWith("D:/created");
+  expect(native.createProject).toHaveBeenCalledTimes(1);
+});
+
+it("ignores a skipped startup response after manually opening another recent project", async () => {
+  localStorage.setItem(
+    RECENT_PROJECTS_KEY,
+    JSON.stringify([
+      { path: "D:/slow", name: "Slow project", openedAt: 2 },
+      { path: "D:/other", name: "Other project", openedAt: 1 },
+    ]),
+  );
+  const startup = deferred<OpenProject>();
+  vi.mocked(native.openProject)
+    .mockReturnValueOnce(startup.promise)
+    .mockResolvedValueOnce({
+      project: { ...makeProject(), name: "Other project" },
+      sources: [],
+    });
+  render(<App />);
+  await waitFor(() =>
+    expect(native.openProject).toHaveBeenCalledWith("D:/slow"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Skip reopening" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open recent project Other project" }),
+  );
+  await screen.findByRole("region", { name: "Project configuration" });
+  await act(async () =>
+    startup.resolve({
+      project: { ...makeProject(), name: "Late startup project" },
+      sources: [],
+    }),
+  );
+  expect(screen.getByLabelText("Project name")).toHaveProperty(
+    "value",
+    "Other project",
+  );
+  expect(readRecentProjects()[0].path).toBe("D:/other");
+  expect(chooseDirectory).not.toHaveBeenCalled();
 });
 
 it("shows autosave failures in the notification overlay and retains Retry save", async () => {
@@ -527,9 +694,14 @@ it.each(["succeeded", "failed", "cancelled", "preflight"] as const)(
     vi.mocked(native.start).mockResolvedValue("query-job");
     const response = makeResponse();
     response.run.workflow = "query";
+    const preview = makeEdaProfile().preview;
+    response.run.result_schema = preview.column_names.map((name) => [
+      name,
+      "Int64",
+    ]);
     response.result = {
       kind: "query",
-      preview: makeEdaProfile().preview,
+      preview: { ...preview, total_rows: preview.rows.length },
       output_path: null,
     };
     const job = makeJob(
@@ -1185,4 +1357,324 @@ it("releases a late sample result without changing the selected full-data datase
   expect(
     (screen.getByLabelText("Plot data scope") as HTMLSelectElement).value,
   ).toBe("full");
+});
+
+it.each(["source", "sample"] as const)(
+  "registers selected EDA data as a %s for downstream workflows",
+  async (destination) => {
+    const project = makeProject();
+    const profile = makeEdaProfile();
+    profile.path = project.catalog[0].path;
+    const output = `D:/data_${destination}.parquet`;
+    const source = makeQualitySource(output);
+    source.preview.total_rows = 2;
+    vi.mocked(chooseDirectory).mockResolvedValueOnce("D:/project");
+    vi.mocked(native.openProject).mockResolvedValue({ project, sources: [] });
+    vi.mocked(saveFile).mockResolvedValueOnce(output);
+    vi.mocked(native.inspect).mockResolvedValue(makeRun().plan);
+    vi.mocked(native.start).mockImplementation(async (request) =>
+      "path" in request && request.path === output
+        ? "sample-open"
+        : "original-open",
+    );
+    vi.mocked(native.exportSelection).mockResolvedValue("selection-export");
+    vi.mocked(native.selectionPreview).mockImplementation(
+      async (id, offset, limit, columns) => ({
+        dataset_id: id,
+        offset,
+        total_rows: profile.row_count,
+        total_columns: profile.column_count,
+        column_names: columns,
+        row_count: Math.min(limit, 2),
+        rows: [columns.map(() => "1"), columns.map(() => "2")],
+      }),
+    );
+    vi.mocked(native.getJob).mockImplementation(async (id) => {
+      if (id === "selection-export")
+        return { ...makeJob(id), kind: "selection", result: source };
+      const response = makeResponse(id);
+      const next =
+        id === "sample-open"
+          ? {
+              ...profile,
+              dataset_id: "sample-dataset",
+              path: output,
+              row_count: 2,
+              preview: {
+                ...profile.preview,
+                dataset_id: "sample-dataset",
+                total_rows: 2,
+              },
+            }
+          : profile;
+      response.result = { kind: "profile", profile: next };
+      return { ...makeJob(id), kind: "open_dataset", result: response };
+    });
+    vi.mocked(native.inspectSource).mockResolvedValue(source);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Open project" }));
+    await screen.findByRole("region", { name: "Project configuration" });
+    fireEvent.click(screen.getByRole("button", { name: "EDA" }));
+    fireEvent.change(screen.getByLabelText("Active EDA dataset"), {
+      target: { value: project.catalog[0].id },
+    });
+    await screen.findByRole("region", { name: "Dataset" });
+    fireEvent.pointerDown(await screen.findByLabelText("Select row 1"));
+    fireEvent.pointerOver(screen.getByLabelText("Select row 2"));
+    fireEvent.pointerUp(window);
+    fireEvent.contextMenu(
+      screen.getByRole("grid", { name: "Data preview cells" }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: `Add as a ${destination}` }),
+    );
+    await waitFor(() =>
+      expect(native.exportSelection).toHaveBeenCalledWith(
+        {
+          dataset_id: profile.dataset_id,
+          rows: null,
+          row_range: { start: 0, end: 2 },
+          columns: profile.exact_columns.map((column) => column.name),
+        },
+        output,
+      ),
+    );
+    await waitFor(() =>
+      expect(native.saveProject).toHaveBeenCalledWith(
+        "D:/project",
+        expect.objectContaining({
+          catalog: expect.arrayContaining([
+            expect.objectContaining({
+              path: output,
+              read_options: source.read_options,
+            }),
+          ]),
+        }),
+      ),
+    );
+    if (destination === "sample")
+      await waitFor(() =>
+        expect(native.start).toHaveBeenCalledWith(
+          expect.objectContaining({
+            kind: "open_dataset",
+            path: output,
+            options: expect.objectContaining({ row_limit: null }),
+          }),
+          expect.anything(),
+        ),
+      );
+    fireEvent.click(screen.getByRole("button", { name: "Pipelines" }));
+    const loaded = screen.getByLabelText("Loaded source") as HTMLSelectElement;
+    const added = Array.from(loaded.options).find(
+      (option) => option.textContent === `data_${destination}`,
+    );
+    expect(added).toBeTruthy();
+    fireEvent.change(loaded, { target: { value: added!.value } });
+    fireEvent.click(screen.getByRole("button", { name: "Data Quality" }));
+    expect(
+      Array.from(
+        (screen.getByLabelText("Catalog dataset") as HTMLSelectElement).options,
+      ).some((option) => option.value === output),
+    ).toBe(true);
+  },
+);
+
+it("uses the current cell range for All plots without saving a file and releases its temporary source", async () => {
+  const project = makeProject();
+  const original = makeEdaProfile();
+  original.path = project.catalog[0].path;
+  const selected = makeEdaProfile();
+  selected.dataset_id = "selected-rows";
+  selected.path = "D:/temporary/selected.parquet";
+  selected.row_count = 3;
+  selected.column_count = 2;
+  selected.exact_columns = selected.exact_columns.slice(0, 2).map((column) => ({
+    ...column,
+    non_null_count: 3,
+    finite_count: 3,
+    null_count: 0,
+    non_finite_count: 0,
+  }));
+  selected.preview = {
+    ...selected.preview,
+    dataset_id: selected.dataset_id,
+    column_names: ["revenue", "quantity"],
+    rows: [
+      ["1", "2"],
+      ["2", "3"],
+      ["3", "4"],
+    ],
+    row_count: 3,
+    total_rows: 3,
+    total_columns: 2,
+  };
+  selected.sampling = { ...selected.sampling, sampled_rows: 3, total_rows: 3 };
+  selected.sample_profile = {
+    ...selected.sample_profile,
+    dataset_id: selected.dataset_id,
+    row_count: 3,
+    column_count: 2,
+    columns: selected.sample_profile.columns.slice(0, 2),
+    preview: selected.preview,
+  };
+  const full = {
+    ...asPlotDataset(selected, "Current selection", selected.dataset_id),
+    coverage: "full" as const,
+    pairplot: null,
+  };
+  vi.mocked(chooseDirectory).mockResolvedValueOnce("D:/project");
+  vi.mocked(native.openProject).mockResolvedValue({ project, sources: [] });
+  vi.mocked(native.inspect).mockResolvedValue(makeRun().plan);
+  vi.mocked(native.start).mockResolvedValue("open-original");
+  vi.mocked(native.openSelection).mockResolvedValue("open-selected");
+  vi.mocked(native.exploreCatalog).mockImplementation(async (sources) =>
+    sources[0]?.id === selected.dataset_id ? "full-selected" : "full-original",
+  );
+  vi.mocked(native.plotScatter).mockResolvedValue("selected-scatter");
+  vi.mocked(native.plotChart).mockResolvedValue("selected-configured-chart");
+  vi.mocked(native.getJob).mockImplementation(async (id) => {
+    if (id === "open-selected")
+      return { ...makeJob(id), kind: "selection_dataset", result: selected };
+    if (id === "selected-configured-chart")
+      return {
+        ...makeJob(id),
+        kind: "plot_chart",
+        result: makeScatter("full"),
+      };
+    if (id === "full-selected" || id === "full-original")
+      return {
+        ...makeJob(id),
+        kind: "catalog_exploration",
+        result: {
+          datasets:
+            id === "full-selected"
+              ? [full]
+              : [
+                  {
+                    ...asPlotDataset(original, "data", project.catalog[0].id),
+                    coverage: "full",
+                    pairplot: null,
+                  },
+                ],
+          failures: [],
+        },
+      };
+    if (id === "selected-scatter")
+      return {
+        ...makeJob(id),
+        kind: "plot_scatter",
+        result: {
+          ...makeScatter("full"),
+          datasets: [
+            {
+              source_id: selected.dataset_id,
+              alias: "Current selection",
+              total_rows: 3,
+              paired_rows: 3,
+              plotted_rows: 3,
+            },
+          ],
+        },
+      };
+    const response = makeResponse();
+    response.result = { kind: "profile", profile: original };
+    return { ...makeJob(id), kind: "open_dataset", result: response };
+  });
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Open project" }));
+  await screen.findByRole("region", { name: "Project configuration" });
+  fireEvent.click(screen.getByRole("button", { name: "EDA" }));
+  fireEvent.change(screen.getByLabelText("Active EDA dataset"), {
+    target: { value: project.catalog[0].id },
+  });
+  const a1 = await screen.findByRole("gridcell", { name: /^A1:/ });
+  fireEvent.pointerDown(a1);
+  fireEvent.pointerOver(screen.getByRole("gridcell", { name: /^B3:/ }));
+  fireEvent.pointerUp(window);
+  fireEvent.change(screen.getByLabelText("Plot input"), {
+    target: { value: "selection" },
+  });
+  await waitFor(() =>
+    expect(native.openSelection).toHaveBeenCalledWith({
+      dataset_id: original.dataset_id,
+      rows: null,
+      row_range: { start: 0, end: 3 },
+      columns: ["revenue", "quantity"],
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Refresh selection" }),
+    ).toHaveProperty("disabled", false),
+  );
+  fireEvent.change(screen.getByLabelText("Plot data scope"), {
+    target: { value: "full" },
+  });
+  await waitFor(() =>
+    expect(native.exploreCatalog).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          path: selected.path,
+          id: selected.dataset_id,
+        }),
+      ],
+      expect.objectContaining({ row_limit: null }),
+      "full",
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Refresh selection" }),
+    ).toHaveProperty("disabled", false),
+  );
+  fireEvent.click(screen.getByRole("tab", { name: /Explore/ }));
+  fireEvent.change(screen.getByLabelText("Distribution view"), {
+    target: { value: "Scatter plot" },
+  });
+  await screen.findByRole("img", {
+    name: "Full-data scatter plot of revenue and quantity",
+  });
+  expect(native.plotScatter).toHaveBeenCalledWith(
+    [expect.objectContaining({ path: selected.path })],
+    expect.anything(),
+    "revenue",
+    "quantity",
+    "full",
+  );
+  expect(native.openSelection).toHaveBeenCalledTimes(1);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Configure distributions chart" }),
+  );
+  fireEvent.change(screen.getByLabelText("Chart type"), {
+    target: { value: "Line plot" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add series" }));
+  fireEvent.click(screen.getByRole("button", { name: "Apply chart" }));
+  await waitFor(() =>
+    expect(native.plotChart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sources: [
+          expect.objectContaining({
+            path: selected.path,
+            id: selected.dataset_id,
+          }),
+        ],
+        coverage: "full",
+        kind: "line",
+        series: expect.arrayContaining([
+          expect.objectContaining({ x: "revenue", y: "quantity" }),
+          expect.objectContaining({ x: "revenue", y: "revenue" }),
+        ]),
+      }),
+    ),
+  );
+  expect(saveFile).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: /Overview/ }));
+  expect(screen.getByLabelText("Selected range").textContent).toBe("A1:B3");
+  fireEvent.change(screen.getByLabelText("Plot input"), {
+    target: { value: "dataset" },
+  });
+  await waitFor(() =>
+    expect(native.close).toHaveBeenCalledWith(selected.dataset_id),
+  );
 });

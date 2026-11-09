@@ -29,6 +29,120 @@ impl Fixture {
 }
 
 #[test]
+fn every_full_relationship_plot_reads_all_rows_and_reports_missing_sources() -> Result<()> {
+    use crate::app::relationships::{RelationshipKind, RelationshipRequest};
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let fixture = Fixture::new()?;
+    let path = fixture.0.join("relationships.csv");
+    let mut csv = String::from("x,y,z,w\n");
+    for index in 0..1000 {
+        csv.push_str(&format!(
+            "{index},{},{},{}\n",
+            index % 7,
+            index % 3,
+            index * 2
+        ));
+    }
+    csv.push_str("1,,3,4\n,2,3,4\n");
+    fs::write(&path, csv)?;
+    let source = projects::CatalogEntry {
+        id: "data".into(),
+        alias: "data".into(),
+        path,
+        read_options: Default::default(),
+        fingerprint: None,
+    };
+    let missing = projects::CatalogEntry {
+        id: "missing".into(),
+        alias: "missing".into(),
+        path: fixture.0.join("missing.csv"),
+        ..source.clone()
+    };
+    let app = CassandraApp::default();
+    for (kind, features, count) in [
+        (RelationshipKind::Scatter, vec!["x", "y"], 1000),
+        (RelationshipKind::Bubble, vec!["x", "y", "z"], 1000),
+        (RelationshipKind::Pairplot, vec!["x", "y", "z", "w"], 1002),
+        (RelationshipKind::Parallel, vec!["x", "y", "z", "w"], 1002),
+        (RelationshipKind::Sequence, vec!["x"], 1001),
+    ] {
+        let mut options = fixture.options();
+        options.row_limit = Some(2);
+        options.batch_rows = 17;
+        let request = RelationshipRequest {
+            sources: vec![source.clone(), missing.clone()],
+            kind,
+            features: features.into_iter().map(str::to_owned).collect(),
+            options,
+        };
+        let plot = app.plot_relationship(request.clone(), Default::default())?;
+        assert_eq!(plot.kind, kind);
+        assert_eq!(plot.image.datasets.len(), 1);
+        assert_eq!(plot.image.datasets[0].total_rows, 1002);
+        assert_eq!(plot.image.datasets[0].plotted_rows, count);
+        assert_eq!(plot.image.failures.len(), 1);
+        assert_eq!(
+            plot.image.coverage,
+            crate::app::comparison::PlotCoverage::Full
+        );
+        assert_eq!(
+            &STANDARD.decode(&plot.image.png_base64)?[..8],
+            b"\x89PNG\r\n\x1a\n"
+        );
+        assert!(
+            app.plot_relationship(request, Arc::new(std::sync::atomic::AtomicBool::new(true)))
+                .is_err()
+        );
+    }
+    assert!(app.disk_frames.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn query_scroll_metadata_exposes_columns_beyond_the_bounded_preview() -> Result<()> {
+    let fixture = Fixture::new()?;
+    let path = fixture.0.join("query-wide.csv");
+    let names = (0..120)
+        .map(|index| format!("c{index}"))
+        .collect::<Vec<_>>();
+    let values = (0..120).map(|index| index.to_string()).collect::<Vec<_>>();
+    fs::write(
+        &path,
+        format!("{}\n{}\n", names.join(","), values.join(",")),
+    )?;
+    let app = CassandraApp::default();
+    let response = app.run_workflow_v2(
+        WorkflowRequestV2 {
+            options: fixture.options(),
+            workflow: WorkflowV2::Query {
+                request: QueryRequest {
+                    query: "SELECT * FROM data".into(),
+                    tables: vec![SqlTableInput {
+                        name: "data".into(),
+                        path,
+                        read_options: None,
+                    }],
+                    output_path: None,
+                },
+            },
+        },
+        Default::default(),
+    )?;
+    assert_eq!(response.run.result_schema.len(), 120);
+    let Some(WorkflowPayloadV2::Query { preview, .. }) = response.result else {
+        bail!("Expected query result")
+    };
+    assert_eq!(preview.column_names.len(), 100);
+    assert_eq!(
+        app.selection_preview(&preview.dataset_id, 0, 100, &["c119".into()])?
+            .rows,
+        vec![vec!["119"]]
+    );
+    app.close_dataset(&preview.dataset_id)?;
+    Ok(())
+}
+
+#[test]
 fn scatter_is_rendered_in_rust_with_full_and_deterministic_sample_coverage() -> Result<()> {
     use crate::app::{comparison::PlotCoverage, scatter::PlotScatterRequest};
     use base64::{Engine, engine::general_purpose::STANDARD};
@@ -89,7 +203,7 @@ fn scatter_is_rendered_in_rust_with_full_and_deterministic_sample_coverage() -> 
     sample_request.sources = vec![source.clone()];
     sample_request.coverage = PlotCoverage::Sample;
     let sample = app.plot_scatter(sample_request.clone(), Default::default())?;
-    assert_eq!(sample.datasets[0].plotted_rows, 300);
+    assert_eq!(sample.datasets[0].plotted_rows, 1200);
     assert_eq!(sample.datasets[0].paired_rows, 1200);
     sample_request.options.batch_rows = 4096;
     let repeat = app.plot_scatter(sample_request, Default::default())?;

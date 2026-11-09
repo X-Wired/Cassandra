@@ -53,6 +53,21 @@ export const native = {
   cancel: (jobId: string) => invoke<void>("cancel_job", { jobId }),
   preview: (datasetId: string, offset: number) =>
     call("get_preview", { datasetId, offset, limit: 100 }, D.isPreview),
+  selectionPreview: (
+    datasetId: string,
+    offset: number,
+    limit: number,
+    columns: string[],
+  ) =>
+    call(
+      "get_selection_preview",
+      { datasetId, offset, limit, columns },
+      D.isPreview,
+    ),
+  exportSelection: (selection: T.DatasetSelection, output: string) =>
+    call("start_export_selection", { selection, output }, isString),
+  openSelection: (selection: T.DatasetSelection) =>
+    call("start_selection_dataset", { selection }, isString),
   close: (datasetId: string) => invoke<void>("close_dataset", { datasetId }),
   subscribe: (
     onJob: (job: T.JobUpdate) => void,
@@ -103,6 +118,14 @@ export const native = {
   writePipeline: (path: string, config: T.PipelineConfig) =>
     invoke<void>("write_pipeline", { path, config }),
   readContract: (path: string) => call("read_contract", { path }, D.isContract),
+  discoverQualityContracts: (root: string) =>
+    call(
+      "discover_quality_contracts",
+      { root },
+      (value): value is string[] =>
+        Array.isArray(value) &&
+        value.every((path: unknown) => typeof path === "string"),
+    ),
   writeContract: (path: string, contract: T.Contract) =>
     invoke<void>("write_contract", { path, contract }),
   createProject: (path: string, name: string) =>
@@ -155,6 +178,19 @@ export const native = {
       { request: { sources, options, x, y, coverage } },
       isString,
     ),
+  plotRelationship: (
+    sources: T.CatalogEntry[],
+    options: T.ExecutionOptions,
+    kind: T.RelationshipKind,
+    features: string[],
+  ) =>
+    call(
+      "start_relationship_plot",
+      { request: { sources, options, kind, features } },
+      isString,
+    ),
+  plotChart: (request: T.ChartRequest) =>
+    call("start_chart_plot", { request }, isString),
 };
 export const chooseFile = async (title: string, extensions?: string[]) => {
   const selected = await open({

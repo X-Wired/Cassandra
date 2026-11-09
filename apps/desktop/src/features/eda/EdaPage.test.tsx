@@ -3,7 +3,6 @@ import { expect, it, vi } from "vitest";
 import { EdaPage } from "./EdaPage";
 import { makeEdaProfile } from "../../test/edaProfile";
 import { makeJob } from "../../test/fixtures";
-import { PreviewCard } from "./EdaAnalysisCards";
 import { defaultReadOptions } from "../../shared/native/types";
 
 function setup() {
@@ -13,7 +12,6 @@ function setup() {
   render(
     <EdaPage
       profile={profile}
-      preview={profile.preview}
       busy={false}
       sources={[
         {
@@ -35,8 +33,8 @@ function setup() {
       onDensity={vi.fn()}
       scatter={{ status: "idle" }}
       onScatter={onScatter}
+      onAddSelection={vi.fn().mockResolvedValue(undefined)}
       onOpen={vi.fn().mockResolvedValue(undefined)}
-      onPage={vi.fn()}
       onError={vi.fn()}
       jobs={[makeJob("running-1", "running")]}
       onCancel={onCancel}
@@ -97,37 +95,35 @@ it("keeps exact totals distinct from sample statistics", () => {
   expect(within(columns).queryByText("42.00")).toBeNull();
 });
 
-it("pages bounded rows and columns, requesting the next native page at the cache boundary", () => {
-  const profile = makeEdaProfile();
-  const onPage = vi.fn();
-  const { rerender } = render(
-    <PreviewCard preview={profile.preview} onPage={onPage} />,
+it("expands Data preview in place and restores its range and toggle focus with Escape", () => {
+  setup();
+  const preview = screen.getByRole("region", { name: "Data preview" });
+  const table = within(preview).getByRole("grid");
+  fireEvent.click(
+    within(preview).getByRole("button", { name: "Select row 1" }),
   );
-  expect(screen.queryByText("revenue-5")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Next rows" }));
-  expect(screen.getByText("revenue-5")).toBeTruthy();
-  expect(onPage).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Next rows" }));
-  expect(screen.getByText("revenue-9")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Next rows" }));
-  expect(onPage).toHaveBeenCalledWith(10);
-  expect(screen.getByText("Loading rows…")).toBeTruthy();
-  rerender(
-    <PreviewCard
-      preview={{
-        ...profile.preview,
-        offset: 10,
-        rows: [["next-page", "2", "3", "4", "5"]],
-      }}
-      onPage={onPage}
-    />,
-  );
-  expect(screen.getByText("next-page")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Preview columns"), {
-    target: { value: "4" },
+  const range = within(preview).getByLabelText("Selected range").textContent;
+  const toggle = within(preview).getByRole("button", {
+    name: "Expand data preview",
   });
-  expect(screen.queryByRole("columnheader", { name: "revenue" })).toBeNull();
-  expect(screen.getByRole("columnheader", { name: "profit" })).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(preview.classList.contains("eda-preview-card-expanded")).toBe(true);
+  expect(within(preview).getByRole("grid")).toBe(table);
+  expect(within(preview).getByLabelText("Selected range").textContent).toBe(
+    range,
+  );
+  fireEvent.contextMenu(table);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  expect(preview.classList.contains("eda-preview-card-expanded")).toBe(true);
+  fireEvent.keyDown(table, { key: "Escape" });
+  expect(preview.classList.contains("eda-preview-card-expanded")).toBe(false);
+  expect(document.activeElement).toBe(toggle);
+  expect(within(preview).getByLabelText("Selected range").textContent).toBe(
+    range,
+  );
+  fireEvent.click(screen.getByRole("tab", { name: /Explore/ }));
+  expect(screen.queryByLabelText("EDA visualization")).toBeNull();
+  expect(screen.queryByRole("grid")).toBeNull();
 });
 
 it("keeps cancellation reachable while plots occupy the workspace", () => {

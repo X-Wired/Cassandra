@@ -382,21 +382,19 @@ export function PipelinePage({
         onChange={(event) => handleProjectSource(event.target.value)}
         disabled={fileBusy || isRunning}
       >
-        <option value="">Choose a loaded CSV</option>
-        {catalog
-          .filter((entry) => /\.csv$/i.test(entry.path))
-          .map((entry) => (
-            <option
-              key={entry.id}
-              value={entry.id}
-              disabled={["changed", "missing"].includes(sourceStates[entry.id])}
-            >
-              {entry.alias}
-              {["changed", "missing"].includes(sourceStates[entry.id])
-                ? " (unavailable)"
-                : ""}
-            </option>
-          ))}
+        <option value="">Choose a loaded source</option>
+        {catalog.map((entry) => (
+          <option
+            key={entry.id}
+            value={entry.id}
+            disabled={["changed", "missing"].includes(sourceStates[entry.id])}
+          >
+            {entry.alias}
+            {["changed", "missing"].includes(sourceStates[entry.id])
+              ? " (unavailable)"
+              : ""}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -592,8 +590,7 @@ export function PipelinePage({
             <aside className="pipeline-tools" aria-label="Pipeline tools">
               <h2>Build your flow</h2>
               <span className="pipeline-eyebrow">SOURCE</span>
-              {!!catalog.filter((entry) => /\.csv$/i.test(entry.path)).length &&
-                projectPicker("Loaded project CSV")}
+              {!!catalog.length && projectPicker("Loaded source")}
               <button
                 className="pipeline-tool"
                 disabled={fileBusy}
@@ -764,8 +761,7 @@ export function PipelinePage({
                   Add first source
                 </button>
                 <small>Local files · Your source stays unchanged</small>
-                {!!catalog.filter((entry) => /\.csv$/i.test(entry.path))
-                  .length && projectPicker("Start from project CSV")}
+                {!!catalog.length && projectPicker("Start from loaded source")}
               </div>
             )}
             {hasSource && (

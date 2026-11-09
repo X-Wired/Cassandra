@@ -163,6 +163,41 @@ impl Publication {
             directory,
         })
     }
+    /// Publish a new file without replacing any existing source.
+    pub fn publish_new(self, ctx: &ExecutionContext) -> Result<()> {
+        ctx.check()?;
+        if fs::hard_link(&self.staging, &self.destination).is_err() {
+            // Some removable/network filesystems do not support hard links.
+            // Exclusive creation also prevents overwriting a concurrently created file.
+            let mut destination = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&self.destination)
+                .context("Creating a new selected-data file")?;
+            let copied = (|| -> Result<()> {
+                let mut source = fs::File::open(&self.staging)?;
+                let mut buffer = vec![0; 1024 * 1024];
+                use std::io::{Read, Write};
+                loop {
+                    ctx.check()?;
+                    let count = source.read(&mut buffer)?;
+                    if count == 0 {
+                        break;
+                    }
+                    destination.write_all(&buffer[..count])?;
+                }
+                destination.sync_all()?;
+                Ok(())
+            })();
+            drop(destination);
+            if let Err(error) = copied {
+                let _ = fs::remove_file(&self.destination);
+                return Err(error);
+            }
+        }
+        // Drop removes the staging link; the published file keeps its contents.
+        Ok(())
+    }
     pub fn publish(mut self, ctx: &ExecutionContext) -> Result<()> {
         ctx.check()?;
         validate_output_kind(&self.destination, self.directory)?;

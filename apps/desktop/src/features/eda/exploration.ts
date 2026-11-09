@@ -4,6 +4,7 @@ import type {
   DatasetProfile,
   PlotDensity,
   PlotScatter,
+  PlotRelationship,
 } from "../../shared/native/types";
 
 export type CatalogExplorationState =
@@ -17,6 +18,16 @@ export type PlotDensityState =
   | { status: "error"; message: string };
 
 export const ALL_DATASETS = "__all__";
+export type PlotRelationshipState =
+  | { status: "idle" }
+  | { status: "loading"; key: string }
+  | {
+      status: "ready";
+      key: string;
+      signature: string;
+      report: PlotRelationship;
+    }
+  | { status: "error"; key: string; message: string };
 export type PlotScatterState =
   | { status: "idle" }
   | { status: "loading"; key: string }
