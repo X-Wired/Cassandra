@@ -1,6 +1,6 @@
 [package]
 name = "cassandra-desktop"
-version = "0.1.0"
+version = "2.0.0"
 description = "Local desktop interface for Cassandra EDA and data engineering"
 authors = ["Cassandra"]
 edition = "2021"

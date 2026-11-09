@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 static ALLOCATOR: cassandra::execution::StreamingAllocator =
     cassandra::execution::StreamingAllocator;
 
-const BANNER: &str = r#"
+const BANNER: &str = concat!(
+    r#"
   /$$$$$$                                                         /$$                   
  /$$__  $$                                                       | $$                   
 | $$  \__/  /$$$$$$   /$$$$$$$ /$$$$$$$  /$$$$$$  /$$$$$$$   /$$$$$$$  /$$$$$$  /$$$$$$ 
@@ -25,15 +26,16 @@ const BANNER: &str = r#"
 | $$        /$$$$$$$|  $$$$$$|  $$$$$$   /$$$$$$$| $$  \ $$| $$  | $$| $$  \__/ /$$$$$$$
 | $$    $$ /$$__  $$ \____  $$\____  $$ /$$__  $$| $$  | $$| $$  | $$| $$      /$$__  $$
 |  $$$$$$/|  $$$$$$$ /$$$$$$$//$$$$$$$/|  $$$$$$$| $$  | $$|  $$$$$$$| $$     |  $$$$$$$
- \______/  \_______/|_______/|_______/  \_______/|__/  |__/ \_______/|__/      \_______/ 0.1.0
-Definitive Exploratory Data Analysis & Data Engineering Platform (Rust Edition)
-"#;
+ \______/  \_______/|_______/|_______/  \_______/|__/  |__/ \_______/|__/      \_______/ "#,
+    env!("CARGO_PKG_VERSION"),
+    "\nDefinitive Exploratory Data Analysis & Data Engineering Platform (Rust Edition)\n",
+);
 
 #[derive(Parser, Debug)]
 #[command(
     name = "cassandra",
     about = "Unified Data Platform: EDA & Data Engineering Engine",
-    version = "0.1.0",
+    version,
     subcommand_precedence_over_arg = true
 )]
 pub struct Args {

@@ -12,7 +12,9 @@ files, settings and run history. Your data stays on your device.
 
 ### Windows
 
-If you already have `cassandra-desktop.exe`, double-click it to open Cassandra.
+Download `cassandra-desktop.exe` for Windows x64 and double-click it to open
+Cassandra. The optional command-line tool is available as `cassandra.exe`.
+[GitHub Releases](https://github.com/X-Wired/Cassandra/releases/latest)
 
 To build the app, get a copy of this repository and open PowerShell in the folder
 that contains `build.ps1`. Install the [build prerequisites](#build-prerequisites),
