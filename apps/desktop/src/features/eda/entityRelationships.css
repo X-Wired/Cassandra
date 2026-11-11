@@ -1,0 +1,74 @@
+.entity-relationships {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.schema-document-actions {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+.schema-document-actions label {
+  flex: 1;
+  min-width: 0;
+}
+.schema-document-actions select {
+  width: 100%;
+}
+.schema-graph-workspace {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(145px, 220px) minmax(0, 1fr);
+  gap: 12px;
+}
+.schema-graph-workspace aside {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.schema-graph-workspace aside button,
+.schema-table-node strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schema-graph {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.schema-graph > p {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+}
+.schema-graph .react-flow__node-default {
+  width: 195px;
+}
+.schema-table-node {
+  text-align: left;
+}
+.schema-table-node > * {
+  display: block;
+}
+.schema-warnings {
+  max-height: 110px;
+  overflow: auto;
+}
+.eda-schema-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.eda-workspace .eda-toolbar[hidden] {
+  display: none;
+}

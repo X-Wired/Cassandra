@@ -77,10 +77,24 @@ their inputs for replay. The welcome screen lists your three recent projects,
 and Cassandra tries to reopen the last one at startup. Choose **Skip reopening**
 to start somewhere else.
 
+To bring in database tables, select **Add database** in **Project data**. Connect
+to PostgreSQL or open a local SQLite file read-only, inspect its tables, and
+import the ones you need. Cassandra stores each imported table as a local
+Parquet-backed project source; refresh a connected source when you want to read
+the database again. PostgreSQL passwords stay in the session unless you choose
+**Remember password**, which uses the operating system credential store. Project
+files keep connection details but never contain passwords.
+
+You can also add a `.sql` file to **Project data** and open **View diagram** to
+inspect its declared tables, columns and keys in EDA's **Entity relationships**
+view. Cassandra parses the schema statements without executing the script.
+
 ## What you can do
 
 | If you want to… | Open |
 | --- | --- |
+| Import tables from PostgreSQL or SQLite into a project | **Project data → Add database**. Select tables to create local sources, then refresh a source when you need current database values. |
+| See tables and keys declared in a SQL script | Add a `.sql` file to **Project data**, then open its diagram in EDA. Cassandra reads schema declarations without running the script. |
 | See distributions, missing values or relationships between columns | **EDA**. Browse the data, expand its preview, select a range across pages, or build a chart with several series. |
 | Filter, group or join files using SQL | **SQL Lab**. Attach your datasets as tables, run a query, scroll through the results and export them. |
 | Check that IDs are unique or that required values are present | **Data Quality**. Create or pick a saved set of rules, then use **Save & validate** to see which checks failed and why. |
@@ -281,6 +295,8 @@ workflows, desktop app, local projects, build scripts and automated checks.
 The `2.0` commit adds range selection and export, plots from
 selections, chart configuration and full-data relationship plots, scrollable
 SQL results, startup project restoration and contract discovery.
+The `2.1` release adds PostgreSQL and SQLite project sources, refreshable local
+table copies and entity diagrams parsed from SQL schema files.
 
 ### Legacy Python edition
 

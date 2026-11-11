@@ -2,6 +2,7 @@
 
 mod file_menu;
 mod gate;
+mod project_import;
 
 #[global_allocator]
 static ALLOCATOR: cassandra::execution::StreamingAllocator =
@@ -19,6 +20,7 @@ use tauri::{AppHandle, Emitter, State};
 struct DesktopState {
     app: CassandraApp,
     jobs: JobManager,
+    credentials: project_import::Credentials,
 }
 
 #[tauri::command]
@@ -675,6 +677,12 @@ fn main() {
             replay_project_run,
             create_project,
             discover_project_sources,
+            project_import::start_database_discovery,
+            project_import::start_database_import,
+            project_import::start_database_refresh,
+            project_import::forget_database_password,
+            project_import::clear_database_session,
+            project_import::start_sql_schema,
             inspect_source,
             start_comparison,
             start_catalog_exploration,

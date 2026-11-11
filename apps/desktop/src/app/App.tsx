@@ -11,7 +11,11 @@ import {
   ArrowDownToLine,
   History,
 } from "lucide-react";
-import { EdaPage } from "../features/eda/EdaPage";
+import { EdaPage, type EdaNavigation } from "../features/eda/EdaPage";
+import {
+  EntityRelationships,
+  type SqlSchemaState,
+} from "../features/eda/EntityRelationships";
 import { SqlPage } from "../features/sql/SqlPage";
 import { ConvertPage } from "../features/convert/ConvertPage";
 import { EdaReports } from "../features/convert/EdaReports";
@@ -42,6 +46,10 @@ import type {
 } from "../features/quality/qualityModel";
 import { ComparisonPage } from "../features/comparison/ComparisonPage";
 import { ProjectPage, RunDetails } from "../features/projects/ProjectPage";
+import {
+  DatabaseDialog,
+  type ProjectJob,
+} from "../features/projects/DatabaseDialog";
 import { WorkspaceStart } from "../features/projects/WorkspaceStart";
 import { readRecentProjects } from "../features/projects/recentProjects";
 import { useRecentProjects } from "../features/projects/useRecentProjects";
@@ -67,6 +75,7 @@ import {
   isWorkflowResponse,
   isMetadata,
   isPlotRelationship,
+  isSchemaGraph,
 } from "../shared/native/decode";
 import {
   defaultOptions,
@@ -74,6 +83,8 @@ import {
   defaultReadOptions,
   type Capabilities,
   type CatalogEntry,
+  type DatabaseImport,
+  type DatabaseRefresh,
   type ComparisonInput,
   type ComparisonReport,
   type Contract,
@@ -302,6 +313,7 @@ function Workbench({
     PipelineOutputResult[]
   >([]);
   const [convertInput, setConvertInput] = useState(""),
+    [convertCatalogId, setConvertCatalogId] = useState(""),
     [convertOutput, setConvertOutput] = useState(""),
     [convertDirectory, setConvertDirectory] = useState(false),
     [target, setTarget] = useState("parquet"),
@@ -339,6 +351,19 @@ function Workbench({
   const [isWorkspaceActionBusy, setIsWorkspaceBusy] = useState(false);
   const isWorkspaceBusy = isWorkspaceActionBusy || isRestoringProject;
   const [isClosing, setIsClosing] = useState(false);
+  const [databaseDialog, setDatabaseDialog] = useState<
+    "add" | CatalogEntry | null
+  >(null);
+  const databaseSessionUsed = useRef(false);
+  const [databaseLastRead, setDatabaseLastRead] = useState<
+    Record<string, number>
+  >({});
+  const [sqlDocumentId, setSqlDocumentId] = useState("");
+  const [projectSqlDocumentId, setProjectSqlDocumentId] = useState("");
+  const [sqlSchema, setSqlSchema] = useState<SqlSchemaState>({
+    status: "idle",
+  });
+  const [edaNavigation, setEdaNavigation] = useState<EdaNavigation>();
   const closingStatus = useRef<HTMLDivElement>(null);
   const workbenchSurface = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -679,6 +704,7 @@ function Workbench({
     selectedPlots.clear();
     setActiveId(entry.id);
     setQualityPath(entry.path);
+    if (page !== "EDA") setEdaNavigation({ section: "Overview" });
     setPage("EDA");
     setProfile(null);
     eda.clear();
@@ -855,6 +881,7 @@ function Workbench({
         setActiveId(entry.id);
         setQualityPath(entry.path);
         setConvertInput(entry.path);
+        setConvertCatalogId(entry.id);
         setConversionRead(entry.read_options);
         notify({
           type: "success",
@@ -875,6 +902,7 @@ function Workbench({
       }
       setActiveId(entry.id);
       setQualityPath(entry.path);
+      setEdaNavigation({ section: "Overview" });
       setPage("EDA");
       setEdaAll(false);
       setPlotCoverage("sample");
@@ -1090,12 +1118,30 @@ function Workbench({
       "selection",
       "plot_selection",
       "relationship",
+      "sql_schema",
     ]) {
       supersede(owner);
       requests.current.set(owner, (requests.current.get(owner) ?? 0) + 1);
     }
   };
   const restore = (root: string, loaded: OpenProject | null) => {
+    if (databaseSessionUsed.current) {
+      databaseSessionUsed.current = false;
+      void native.clearDatabaseSession().catch(onError);
+    }
+    setSqlDocumentId("");
+    setProjectSqlDocumentId("");
+    setSqlSchema({ status: "idle" });
+    setEdaNavigation(undefined);
+    setDatabaseLastRead(
+      Object.fromEntries(
+        (loaded?.sources ?? []).flatMap((source) =>
+          source.last_read_ms === undefined
+            ? []
+            : [[source.id, source.last_read_ms]],
+        ),
+      ),
+    );
     invalidateWorkflows();
     eda.clear();
     sqlSession.clear();
@@ -1157,6 +1203,7 @@ function Workbench({
     setQualityPath("");
     setEdaSettings(workspace?.eda ?? defaultEdaSettings);
     setConvertInput("");
+    setConvertCatalogId("");
     setConvertOutput("");
     setConvertDirectory(false);
     setTarget("parquet");
@@ -1233,6 +1280,7 @@ function Workbench({
           invalidateWorkflows();
           setSourceImport(null);
           await settleAll();
+          if (databaseSessionUsed.current) await native.clearDatabaseSession();
           if (saveFinalOutcome) {
             const outcomes = await Promise.all(
               queryHistoryRef.current
@@ -1281,7 +1329,23 @@ function Workbench({
         );
         const registeredPaths = new Set(known.map((entry) => entry.path));
         const added: CatalogEntry[] = [];
+        const documents = [...(project?.sql_documents ?? [])];
+        const documentPaths = new Set(
+          documents.map((document) => document.path),
+        );
+        let documentCount = 0;
         for (const fingerprint of discovered) {
+          if (/\.sql$/i.test(fingerprint.path)) {
+            if (!documentPaths.has(fingerprint.path)) {
+              documentPaths.add(fingerprint.path);
+              documents.push({
+                id: crypto.randomUUID(),
+                path: fingerprint.path,
+              });
+              documentCount += 1;
+            }
+            continue;
+          }
           if (registeredPaths.has(fingerprint.path)) continue;
           const base = sourceAlias(fingerprint.path);
           let alias = base;
@@ -1305,13 +1369,164 @@ function Workbench({
             ...added.map((entry) => entry.id),
           ]);
         }
+        if (documentCount)
+          setProject(
+            (current) => current && { ...current, sql_documents: documents },
+          );
+        const imported = [
+          added.length
+            ? `${added.length} data ${added.length === 1 ? "source" : "sources"}`
+            : "",
+          documentCount
+            ? `${documentCount} SQL ${documentCount === 1 ? "document" : "documents"}`
+            : "",
+        ].filter(Boolean);
         notify({
-          type: added.length ? "success" : "info",
-          title: added.length ? "Data sources added" : "No new data sources",
-          description: added.length
-            ? `Added ${added.length} data ${added.length === 1 ? "source" : "sources"}.`
+          type: imported.length ? "success" : "info",
+          title: imported.length
+            ? "Project sources added"
+            : "No new data sources",
+          description: imported.length
+            ? `Added ${imported.join(" and ")}.`
             : "No new supported files were found in the selected locations.",
         });
+      }),
+    );
+  const runProjectJob: ProjectJob = (kind, start, guard, onStarted) =>
+    new Promise((resolve, reject) => {
+      void run(
+        kind,
+        async () => {
+          const id = await start();
+          onStarted?.(id);
+          return id;
+        },
+        (job) => {
+          if (job.kind !== kind || job.status !== "succeeded") {
+            reject(
+              new Error(
+                job.error?.message ??
+                  (job.status === "cancelled"
+                    ? "Operation cancelled."
+                    : "Project operation failed."),
+              ),
+            );
+            return;
+          }
+          try {
+            resolve(decode(job.result, guard, kind));
+          } catch (error) {
+            reject(error);
+          }
+        },
+      ).catch(reject);
+    });
+  const openSqlDocument = (id: string, navigate = false) => {
+    const root = projectPath;
+    setSqlDocumentId(id);
+    if (navigate) {
+      setPage("EDA");
+      setEdaNavigation({ section: "Entity relationships" });
+    }
+    if (!id) {
+      setSqlSchema({ status: "idle" });
+      return;
+    }
+    const generation = (requests.current.get("sql_schema") ?? 0) + 1;
+    requests.current.set("sql_schema", generation);
+    setSqlSchema({ id, status: "loading", message: "Reading SQL schema…" });
+    const current = () =>
+      projectPathRef.current === root &&
+      requests.current.get("sql_schema") === generation;
+    void autosave
+      .save()
+      .then(() => {
+        if (!current()) throw new SupersededRequest();
+        return runProjectJob(
+          "sql_schema",
+          () => native.inspectSqlSchema(root, id),
+          isSchemaGraph,
+        );
+      })
+      .then((graph) => {
+        if (current()) setSqlSchema({ id, status: "ready", graph });
+      })
+      .catch((error) => {
+        if (current())
+          setSqlSchema({ id, status: "error", message: errorMessage(error) });
+      });
+  };
+  const databaseNotice = (
+    title: string,
+    description: string,
+    warnings: string[],
+  ) => {
+    notify({
+      type: warnings.length ? "warning" : "success",
+      title,
+      description: [description, ...warnings].join(" "),
+    });
+  };
+  const finishDatabaseImport = ({ entries, warnings }: DatabaseImport) => {
+    setCatalog((current) => [...current, ...entries]);
+    setTables((current) => [...current, ...entries.map((entry) => entry.id)]);
+    setDatabaseLastRead((current) => ({
+      ...current,
+      ...Object.fromEntries(entries.map((entry) => [entry.id, Date.now()])),
+    }));
+    setDatabaseDialog(null);
+    databaseNotice(
+      entries.length ? "Database tables imported" : "No new tables",
+      entries.length
+        ? `Imported ${entries.length} tables.`
+        : "Selected tables are already registered.",
+      warnings,
+    );
+  };
+  const finishDatabaseRefresh = (
+    entry: CatalogEntry,
+    { fingerprint, warnings }: DatabaseRefresh,
+  ) => {
+    setDatabaseLastRead((current) => ({
+      ...current,
+      [entry.id]: (fingerprint.modified_nanos ?? Date.now() * 1e6) / 1e6,
+    }));
+    setSourceStates((current) => ({ ...current, [entry.id]: "available" }));
+    setMetadata((current) => {
+      const updated = { ...current };
+      delete updated[entry.path];
+      return updated;
+    });
+    setCatalogExploration({ status: "idle" });
+    setPlotDensity({ status: "idle" });
+    setPlotScatter({ status: "idle" });
+    setPlotRelationship({ status: "idle" });
+    if (activeId === entry.id) {
+      eda.clear();
+      selectedPlots.clear();
+      setEdaSelection(null);
+      setProfile(null);
+      setActiveId("");
+    }
+    setDatabaseDialog(null);
+    databaseNotice("Database table refreshed", entry.alias, warnings);
+  };
+  const showDatabaseDialog = (entry: "add" | CatalogEntry) =>
+    safe(() =>
+      workspaceAction(async () => {
+        if (
+          jobs.some(
+            (job) => job.status === "running" || job.status === "queued",
+          )
+        ) {
+          throw new Error(
+            "Wait for active jobs before importing or refreshing database tables.",
+          );
+        }
+        await autosave.save();
+        await autosave.drain();
+        databaseSessionUsed.current = true;
+        setDatabaseDialog(entry);
       }),
     );
   const cancelJob = (id: string) =>
@@ -1705,6 +1920,8 @@ function Workbench({
     onInspect: inspectCatalogSource,
     onLocate: locateCatalogSource,
     onRemove: removeSource,
+    onRefreshDatabase: showDatabaseDialog,
+    databaseLastRead,
   };
   const sourceCatalog = <SourceCatalog {...sourceCatalogProps} />;
   const projectConfiguration = project && (
@@ -1724,6 +1941,63 @@ function Workbench({
       }
       onAddFiles={() => addProjectSources(false)}
       onAddFolder={() => addProjectSources(true)}
+      onAddDatabase={() => showDatabaseDialog("add")}
+      sqlDocumentActions={
+        !!project.sql_documents?.length && (
+          <div className="project-sql-documents">
+            <select
+              aria-label="Project SQL document"
+              value={projectSqlDocumentId || project.sql_documents[0].id}
+              onChange={(event) => setProjectSqlDocumentId(event.target.value)}
+            >
+              {project.sql_documents.map((document) => (
+                <option value={document.id} key={document.id}>
+                  {document.path.split(/[\\/]/).pop()}
+                </option>
+              ))}
+            </select>
+            <button
+              className="button secondary small"
+              onClick={() =>
+                openSqlDocument(
+                  projectSqlDocumentId || project.sql_documents?.[0]?.id || "",
+                  true,
+                )
+              }
+            >
+              View diagram
+            </button>
+            <button
+              className="button secondary small"
+              aria-label="Remove SQL document"
+              onClick={() => {
+                const id =
+                  projectSqlDocumentId || project.sql_documents?.[0]?.id;
+                setProject(
+                  (current) =>
+                    current && {
+                      ...current,
+                      sql_documents: current.sql_documents?.filter(
+                        (document) => document.id !== id,
+                      ),
+                    },
+                );
+                setProjectSqlDocumentId("");
+                if (sqlDocumentId === id) {
+                  requests.current.set(
+                    "sql_schema",
+                    (requests.current.get("sql_schema") ?? 0) + 1,
+                  );
+                  setSqlDocumentId("");
+                  setSqlSchema({ status: "idle" });
+                }
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        )
+      }
       onDropSources={(paths) => addProjectSources(false, paths)}
       onError={onError}
       executionSettings={
@@ -1895,11 +2169,16 @@ function Workbench({
   const fileMenuState: FileMenuState = {
     hasProject: project !== null,
     hasWorkspace: project !== null || catalog.length > 0,
-    busy: isWorkspaceBusy || sourceImport !== null,
+    busy: isWorkspaceBusy || sourceImport !== null || databaseDialog !== null,
   };
   const handleFileAction = (action: FileMenuAction) => {
     if (startupPending.current && action === "exit") skipStartup();
-    if (workspacePending.current || startupPending.current || sourceImport)
+    if (
+      workspacePending.current ||
+      startupPending.current ||
+      sourceImport ||
+      databaseDialog
+    )
       return;
     switch (action) {
       case "new_project":
@@ -1961,7 +2240,11 @@ function Workbench({
                 key={destination}
                 className={`nav-item ${page === destination ? "selected" : ""}`}
                 disabled={isRestoringProject}
-                onClick={() => setPage(destination)}
+                onClick={() => {
+                  if (destination === "EDA" && page !== "EDA")
+                    setEdaNavigation({ section: "Overview" });
+                  setPage(destination);
+                }}
               >
                 <Icon size={17} />
                 {destination}
@@ -2057,6 +2340,17 @@ function Workbench({
                 )))}
             {page === "EDA" && (
               <EdaPage
+                schemaPanel={
+                  project ? (
+                    <EntityRelationships
+                      documents={project.sql_documents ?? []}
+                      activeId={sqlDocumentId}
+                      state={sqlSchema}
+                      onSelect={openSqlDocument}
+                    />
+                  ) : undefined
+                }
+                navigation={edaNavigation}
                 profile={profile}
                 currentSelection={currentPlotSelection}
                 onSelectionChange={setEdaSelection}
@@ -2434,6 +2728,49 @@ function Workbench({
                 {page === "Convert" && (
                   <>
                     <ConvertPage
+                      catalogPicker={
+                        catalog.length > 0 && (
+                          <label className="convert-field-label">
+                            Catalog source
+                            <select
+                              aria-label="Conversion catalog source"
+                              disabled={
+                                conversionStarting || isActive("conversion")
+                              }
+                              value={
+                                catalog.some(
+                                  (entry) => entry.id === convertCatalogId,
+                                )
+                                  ? convertCatalogId
+                                  : ""
+                              }
+                              onChange={(event) => {
+                                const source = catalog.find(
+                                  (entry) => entry.id === event.target.value,
+                                );
+                                setConvertCatalogId(source?.id ?? "");
+                                setConvertInput(source?.path ?? "");
+                                if (source)
+                                  setConversionRead(source.read_options);
+                              }}
+                            >
+                              <option value="">Choose a catalog source</option>
+                              {catalog.map((entry) => (
+                                <option
+                                  key={entry.id}
+                                  value={entry.id}
+                                  disabled={
+                                    sourceStates[entry.id] === "missing" ||
+                                    sourceStates[entry.id] === "changed"
+                                  }
+                                >
+                                  {entry.alias}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )
+                      }
                       reports={
                         <EdaReports
                           sources={catalog}
@@ -2475,6 +2812,7 @@ function Workbench({
                       directory={convertDirectory}
                       setDirectory={(value) => {
                         setConvertDirectory(value);
+                        setConvertCatalogId("");
                         setConvertInput("");
                         setConvertOutput("");
                       }}
@@ -2502,7 +2840,10 @@ function Workbench({
                                 "Choose input dataset",
                                 DATA_EXTENSIONS,
                               );
-                          if (path) setConvertInput(path);
+                          if (path) {
+                            setConvertCatalogId("");
+                            setConvertInput(path);
+                          }
                         })
                       }
                       onOutput={() =>
@@ -2714,6 +3055,20 @@ function Workbench({
             }
             onImport={importSource}
             onClose={() => setSourceImport(null)}
+          />
+        )}
+        {databaseDialog && (
+          <DatabaseDialog
+            path={projectPath}
+            source={databaseDialog === "add" ? null : databaseDialog}
+            run={runProjectJob}
+            cancel={cancel}
+            onImport={finishDatabaseImport}
+            onRefresh={(result) => {
+              if (databaseDialog !== "add")
+                finishDatabaseRefresh(databaseDialog, result);
+            }}
+            onClose={() => setDatabaseDialog(null)}
           />
         )}
       </div>

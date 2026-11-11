@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Files, FolderPlus, UploadCloud } from "lucide-react";
+import { Database, Files, FolderPlus, UploadCloud } from "lucide-react";
 import { native } from "../../shared/native/commands";
 
 export function ProjectDataImport({
   busy,
   onAddFiles,
   onAddFolder,
+  onAddDatabase,
   onDrop,
   onError,
   compact = false,
@@ -13,6 +14,7 @@ export function ProjectDataImport({
   busy: boolean;
   onAddFiles: () => void;
   onAddFolder: () => void;
+  onAddDatabase?: () => void;
   onDrop: (paths: string[]) => void;
   onError: (error: unknown) => void;
   compact?: boolean;
@@ -90,6 +92,15 @@ export function ProjectDataImport({
         <button className="button primary" disabled={busy} onClick={onAddFiles}>
           <Files size={17} /> Add files
         </button>
+        {onAddDatabase && (
+          <button
+            className="button secondary"
+            disabled={busy}
+            onClick={onAddDatabase}
+          >
+            <Database size={17} /> Add database
+          </button>
+        )}
         <button
           className="button secondary"
           disabled={busy}
@@ -99,7 +110,8 @@ export function ProjectDataImport({
         </button>
       </div>
       <small>
-        CSV, TSV, Parquet, Arrow, Excel and JSON · Folders include subfolders
+        CSV, TSV, Parquet, Arrow, Excel, JSON and SQL · Folders include
+        subfolders
       </small>
     </section>
   );

@@ -30,8 +30,8 @@ import {
 import { PageItems, WorkflowTable } from "../../shared/ui/WorkflowPaging";
 import "./eda.css";
 
-type Section = "Overview" | "Explore";
-const sections: Section[] = ["Overview", "Explore"];
+type Section = "Overview" | "Explore" | "Entity relationships";
+export type EdaNavigation = { section: "Overview" | "Entity relationships" };
 
 export function EdaPage({
   profile,
@@ -65,6 +65,8 @@ export function EdaPage({
   relationship,
   onRelationship,
   chartContext,
+  schemaPanel,
+  navigation,
 }: {
   profile: DatasetProfile | null;
   busy: boolean;
@@ -99,13 +101,30 @@ export function EdaPage({
   plotStatus?: string;
   relationship?: PlotRelationshipState;
   chartContext?: ChartContext;
+  schemaPanel?: React.ReactNode;
+  navigation?: EdaNavigation;
   onRelationship?: (
     kind: RelationshipKind,
     features: string[],
     sourceIds: string[],
   ) => void;
 }) {
-  const [section, setSection] = useState<Section>("Overview");
+  const [view, setView] = useState<{
+    section: Section;
+    navigation?: EdaNavigation;
+  }>({
+    section: navigation?.section ?? "Overview",
+    navigation,
+  });
+  const sections: Section[] = schemaPanel
+    ? ["Overview", "Explore", "Entity relationships"]
+    : ["Overview", "Explore"];
+  const section =
+    navigation && navigation !== view.navigation
+      ? navigation.section
+      : view.section;
+  const setSection = (section: Section) => setView({ section, navigation });
+  const showSchema = section === "Entity relationships";
   const id = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeJob = jobs.find(
@@ -156,7 +175,7 @@ export function EdaPage({
       : "Preparing plot data…");
   return (
     <div className="eda-workspace">
-      <div className="eda-toolbar">
+      <div className="eda-toolbar" hidden={showSchema}>
         <div className="eda-source">
           <span className="eyebrow">EXPLORATORY DATA ANALYSIS</span>
           {sources.length ? (
@@ -301,12 +320,14 @@ export function EdaPage({
             <span>
               {tab === "Overview"
                 ? "Dataset, statistics & quality"
-                : "Distributions & relationships"}
+                : tab === "Explore"
+                  ? "Distributions & relationships"
+                  : "SQL tables & keys"}
             </span>
           </button>
         ))}
       </div>
-      {comparison && comparison.failures.length > 0 && (
+      {!showSchema && comparison && comparison.failures.length > 0 && (
         <div className="eda-catalog-warnings" role="status">
           <PageItems
             items={comparison.failures}
@@ -319,7 +340,16 @@ export function EdaPage({
           />
         </div>
       )}
-      {canShow ? (
+      {showSchema ? (
+        <div
+          className="eda-schema-panel"
+          id={`${id}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${id}-${section}`}
+        >
+          {schemaPanel}
+        </div>
+      ) : canShow ? (
         <div
           id={`${id}-panel`}
           role="tabpanel"

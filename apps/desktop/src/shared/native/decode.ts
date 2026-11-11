@@ -574,6 +574,21 @@ export const isMetadata = (v: unknown): v is T.SourceMetadata =>
 const storage = choices("references", "snapshots");
 export const isPreferences = (v: unknown): v is T.Preferences =>
   fields(v, { storage_mode: storage });
+const databaseConnection = (v: unknown) =>
+  record(v) &&
+  (v.engine === "sqlite"
+    ? str(v.path)
+    : v.engine === "postgres" &&
+      fields(v, {
+        host: str,
+        port: num,
+        initial_database: str,
+        user: str,
+        tls: bool,
+        ca_path: nullable(str),
+      }));
+const databaseTable = (v: unknown) =>
+  fields(v, { database: str, schema: str, table: str });
 const catalog = (v: unknown) =>
   fields(v, {
     id: str,
@@ -581,6 +596,46 @@ const catalog = (v: unknown) =>
     path: str,
     read_options: isReadOptions,
     fingerprint: nullable(fingerprint),
+    database: optional((v) =>
+      fields(v, {
+        connection: databaseConnection,
+        table: databaseTable,
+        connected: bool,
+      }),
+    ),
+  });
+export const isDatabaseDiscovery = (v: unknown): v is T.DatabaseDiscovery =>
+  fields(v, {
+    databases: strings,
+    tables: array(databaseTable),
+    warnings: strings,
+  });
+export const isDatabaseImport = (v: unknown): v is T.DatabaseImport =>
+  fields(v, { entries: array(catalog), warnings: strings });
+export const isDatabaseRefresh = (v: unknown): v is T.DatabaseRefresh =>
+  fields(v, { fingerprint, warnings: strings });
+export const isSchemaGraph = (v: unknown): v is T.SchemaGraph =>
+  fields(v, {
+    tables: array((v) =>
+      fields(v, {
+        id: str,
+        name: str,
+        primary_key: strings,
+        columns: array((v) =>
+          fields(v, { name: str, data_type: str, nullable: bool }),
+        ),
+      }),
+    ),
+    foreign_keys: array((v) =>
+      fields(v, {
+        source: str,
+        columns: strings,
+        target: str,
+        referenced_columns: strings,
+        resolved: bool,
+      }),
+    ),
+    warnings: strings,
   });
 const projectRun = (v: unknown) =>
   fields(v, {
@@ -614,6 +669,7 @@ export const isProject = (v: unknown): v is T.ProjectManifest =>
     name: str,
     storage_mode: nullable(storage),
     catalog: array(catalog),
+    sql_documents: optional(array((v) => fields(v, { id: str, path: str }))),
     queries: array((v) =>
       fields(v, { name: str, query: str, tables: strings }),
     ),
@@ -650,6 +706,7 @@ export const isOpenProject = (v: unknown): v is T.OpenProject =>
       fields(v, {
         id: str,
         status: choices("available", "changed", "missing"),
+        last_read_ms: optional(num),
       }),
     ),
   });

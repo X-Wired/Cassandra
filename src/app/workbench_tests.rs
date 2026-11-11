@@ -51,6 +51,7 @@ fn every_full_relationship_plot_reads_all_rows_and_reports_missing_sources() -> 
         path,
         read_options: Default::default(),
         fingerprint: None,
+        database: None,
     };
     let missing = projects::CatalogEntry {
         id: "missing".into(),
@@ -160,6 +161,7 @@ fn scatter_is_rendered_in_rust_with_full_and_deterministic_sample_coverage() -> 
         path: path.clone(),
         read_options: Default::default(),
         fingerprint: None,
+        database: None,
     };
     let missing = projects::CatalogEntry {
         id: "missing".into(),
@@ -244,6 +246,7 @@ fn exploration_full_uses_all_rows_and_releases_sessions() -> Result<()> {
         path: path.clone(),
         read_options: Default::default(),
         fingerprint: None,
+        database: None,
     };
     let app = CassandraApp::default();
     let mut options = fixture.options();
@@ -341,6 +344,7 @@ fn exploration_handles_partial_sources_empty_pairs_and_cancellation() -> Result<
         path,
         read_options: Default::default(),
         fingerprint: None,
+        database: None,
     };
     let missing = projects::CatalogEntry {
         id: "missing".into(),

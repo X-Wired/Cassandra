@@ -413,6 +413,49 @@ export type CatalogEntry = {
   path: string;
   read_options: SourceReadOptions;
   fingerprint: Fingerprint | null;
+  database?: DatabaseOrigin;
+};
+export type DatabaseConnection =
+  | {
+      engine: "postgres";
+      host: string;
+      port: number;
+      initial_database: string;
+      user: string;
+      tls: boolean;
+      ca_path: string | null;
+    }
+  | { engine: "sqlite"; path: string };
+export type DatabaseTable = { database: string; schema: string; table: string };
+export type DatabaseOrigin = {
+  connection: DatabaseConnection;
+  table: DatabaseTable;
+  connected: boolean;
+};
+export type DatabaseDiscovery = {
+  databases: string[];
+  tables: DatabaseTable[];
+  warnings: string[];
+};
+export type DatabaseImport = { entries: CatalogEntry[]; warnings: string[] };
+export type DatabaseRefresh = { fingerprint: Fingerprint; warnings: string[] };
+export type SqlDocument = { id: string; path: string };
+export type SchemaTable = {
+  id: string;
+  name: string;
+  primary_key: string[];
+  columns: { name: string; data_type: string; nullable: boolean }[];
+};
+export type SchemaGraph = {
+  tables: SchemaTable[];
+  foreign_keys: {
+    source: string;
+    columns: string[];
+    target: string;
+    referenced_columns: string[];
+    resolved: boolean;
+  }[];
+  warnings: string[];
 };
 export type StorageMode = "references" | "snapshots";
 export type Preferences = { storage_mode: StorageMode };
@@ -442,6 +485,7 @@ export type ProjectManifest = {
   name: string;
   storage_mode: StorageMode | null;
   catalog: CatalogEntry[];
+  sql_documents?: SqlDocument[];
   queries: { name: string; query: string; tables: string[] }[];
   pipelines: PipelineConfig[];
   contracts: Contract[];
@@ -459,7 +503,11 @@ export type ProjectManifest = {
 };
 export type OpenProject = {
   project: ProjectManifest;
-  sources: { id: string; status: "available" | "changed" | "missing" }[];
+  sources: {
+    id: string;
+    status: "available" | "changed" | "missing";
+    last_read_ms?: number;
+  }[];
 };
 export type ComparisonInput =
   | { kind: "source"; path: string; read_options: SourceReadOptions }

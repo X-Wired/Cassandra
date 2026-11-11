@@ -134,6 +134,41 @@ export const native = {
     call("open_project", { path }, D.isOpenProject),
   discoverProjectSources: (path: string, inputs: string[]) =>
     call("discover_project_sources", { path, inputs }, D.isSourceFingerprints),
+  discoverDatabases: (
+    path: string,
+    connection: T.DatabaseConnection,
+    databases: string[],
+    password: string | null,
+  ) =>
+    call(
+      "start_database_discovery",
+      { path, request: { connection, databases, password } },
+      isString,
+    ),
+  importDatabase: (
+    path: string,
+    connection: T.DatabaseConnection,
+    tables: T.DatabaseTable[],
+    connected: boolean,
+    remember: boolean,
+  ) =>
+    call(
+      "start_database_import",
+      { path, request: { connection, tables, connected, remember } },
+      isString,
+    ),
+  refreshDatabase: (
+    path: string,
+    id: string,
+    password: string | null,
+    remember: boolean,
+  ) =>
+    call("start_database_refresh", { path, id, password, remember }, isString),
+  forgetDatabasePassword: (path: string, id: string) =>
+    invoke<void>("forget_database_password", { path, id }),
+  clearDatabaseSession: () => invoke<void>("clear_database_session"),
+  inspectSqlSchema: (path: string, id: string) =>
+    call("start_sql_schema", { path, id }, isString),
   saveProject: (path: string, project: T.ProjectManifest) =>
     invoke<void>("save_project", { path, project }),
   replayRun: (path: string, runId: string) =>
@@ -210,7 +245,9 @@ export const chooseDataFiles = async () => {
   const selected = await open({
     title: "Add datasets to project",
     multiple: true,
-    filters: [{ name: "Supported files", extensions: DATA_EXTENSIONS }],
+    filters: [
+      { name: "Supported files", extensions: [...DATA_EXTENSIONS, "sql"] },
+    ],
   });
   return Array.isArray(selected) ? selected : [];
 };

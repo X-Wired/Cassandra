@@ -4,8 +4,8 @@
 
 Cassandra is a local data exploration and engineering application with a shared
 Rust/Polars library, a CLI, and a Tauri 2 desktop application using React and
-TypeScript. Its bundled desktop frontend operates on local files without an
-HTTP server, account, or cloud upload. `Cassandra.py` and `requirements.txt`
+TypeScript. Its desktop frontend uses native IPC for files and database sources.
+PostgreSQL connections run in Rust. `Cassandra.py` and `requirements.txt`
 belong to a separate legacy Python edition.
 
 This document distinguishes **current implementation**, **target architecture**,
@@ -186,6 +186,15 @@ packages. Read manifests and lockfiles for exact dependency versions.
   The centered Project data drop area accepts native file/folder drops within its
   bounds (accounting for display scaling), using the same discovery and duplicate
   handling as the file/folder dialogs.
+  Add database discovers PostgreSQL databases and tables or opens a SQLite file
+  read-only. Rust stages selected tables as Parquet and publishes them as normal
+  catalog sources. Connected sources use the last local copy and refresh on
+  demand in the same path. PostgreSQL passwords are session-scoped unless the
+  user chooses to save them in the system credential store. The project
+  manifest contains connection metadata and no passwords.
+  Project `.sql` documents are registered separately from datasets. EDA's Entity
+  relationships tab visualizes declared table and key metadata extracted in Rust
+  from PostgreSQL and SQLite text scripts. Scripts are parsed without execution.
   The File menu contains actions for creating/opening a project, opening a file,
   saving, closing the workspace and exiting. Windows and Linux render the bar
   and dropdown in React using the application palette; macOS keeps its system
@@ -217,6 +226,9 @@ packages. Read manifests and lockfiles for exact dependency versions.
 | `configure_file_menu`, `confirm_project_close`, `exit_application` | Synchronize File menu availability, choose how to handle unsaved project changes, and exit after workspace cleanup |
 | `read_pipeline`, `write_pipeline` | Load/save the existing pipeline configuration |
 | `discover_project_sources` | Project folder and selected absolute file or folder paths to source fingerprints. Skips the project's manifest and run/snapshot artifacts |
+| `start_database_discovery`, `start_database_import`, `start_database_refresh` | Native jobs for read-only metadata discovery, staged Parquet import, and manual refresh of an existing connected source |
+| `forget_database_password`, `clear_database_session` | Remove a connection password from the system store or clear in-memory database credentials |
+| `start_sql_schema` | Project path and registered SQL document ID to a job returning declared tables, columns, keys and analysis warnings |
 | `discover_quality_contracts` | Absolute project/source folder to recursively discovered valid YAML/YML quality contract paths; skips hidden, build and run folders and symlinks |
 | `create_project`, `open_project`, `save_project`, `start_project_workflow`, `replay_project_run`, `delete_project_run` | Project manifest, catalog, workspace settings and run history |
 | `get_backend_capabilities`, `inspect_workflow_v2`, `start_workflow_v2`, `get_run_report` | Additive backend v2 capabilities, preflight, job start and retained run report; consumed by all six desktop workflows |

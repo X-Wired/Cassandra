@@ -1,6 +1,6 @@
 [package]
 name = "cassandra-desktop"
-version = "2.0.0"
+version = "2.1.0"
 description = "Local desktop interface for Cassandra EDA and data engineering"
 authors = ["Cassandra"]
 edition = "2021"
@@ -16,3 +16,5 @@ serde_json = "1"
 serde_yaml = "0.9"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+keyring = "4"
+sha2 = "0.11.1"

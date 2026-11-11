@@ -33,12 +33,14 @@ use crate::{
 pub mod chart;
 pub mod comparison;
 pub mod contracts;
+pub mod database;
 mod exploration;
 pub mod projects;
 pub mod relationships;
 pub mod scatter;
 pub mod selection;
 pub mod sources;
+pub mod sql_schema;
 pub mod v2;
 
 const DEFAULT_PREVIEW_SIZE: usize = 100;

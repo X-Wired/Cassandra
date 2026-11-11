@@ -1,6 +1,6 @@
 [package]
 name = "cassandra"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2024"
 
 [lib]
@@ -28,3 +28,10 @@ memchr = "2.8.3"
 
 sha2 = "0.11.1"
 base64 = "0.22"
+sqlparser = "0.62.0"
+rusqlite = { version = "0.38", features = ["bundled", "hooks"] }
+tokio = { version = "1", features = ["rt", "time", "net"] }
+tokio-postgres = "0.7"
+postgres-native-tls = "0.5"
+native-tls = "0.2"
+futures-util = "0.3"

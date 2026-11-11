@@ -809,3 +809,17 @@
     font-size: 9px;
   }
 }
+.project-sql-documents {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.project-sql-documents select {
+  flex: 1;
+  min-width: 0;
+}
+.project-database-origin {
+  color: var(--muted);
+  font-size: 10px;
+}

@@ -59,6 +59,9 @@ vi.mock("../shared/native/commands", () => ({
     createProject: vi.fn(),
     openProject: vi.fn(),
     discoverProjectSources: vi.fn(),
+    inspectSqlSchema: vi.fn(),
+    discoverDatabases: vi.fn(),
+    importDatabase: vi.fn(),
     saveProject: vi.fn(),
     close: vi.fn(),
     getJob: vi.fn(),
@@ -1676,5 +1679,142 @@ it("uses the current cell range for All plots without saving a file and releases
   });
   await waitFor(() =>
     expect(native.close).toHaveBeenCalledWith(selected.dataset_id),
+  );
+});
+
+it("adds SQL documents separately and opens the schema in EDA", async () => {
+  vi.mocked(chooseDirectory).mockResolvedValue("D:/project");
+  vi.mocked(native.createProject).mockResolvedValue({
+    project: { ...makeProject(), catalog: [], workspace: null },
+    sources: [],
+  });
+  vi.mocked(chooseDataFiles).mockResolvedValue(["D:/schema.sql"]);
+  vi.mocked(native.discoverProjectSources).mockResolvedValue([
+    { path: "D:/schema.sql", bytes: 42, modified_nanos: null },
+  ]);
+  vi.mocked(native.inspectSqlSchema).mockResolvedValue("schema-job");
+  vi.mocked(native.getJob).mockResolvedValue({
+    ...makeJob("schema-job"),
+    kind: "sql_schema",
+    status: "succeeded",
+    result: {
+      tables: [],
+      foreign_keys: [],
+      warnings: ["No supported tables."],
+    },
+  });
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+  const project = await screen.findByRole("region", {
+    name: "Project configuration",
+  });
+  fireEvent.click(within(project).getByRole("button", { name: "Add files" }));
+  fireEvent.click(
+    await within(project).findByRole("button", { name: "View diagram" }),
+  );
+  const section = await screen.findByRole("tab", {
+    name: /Entity relationships/,
+  });
+  expect(section.getAttribute("aria-selected")).toBe("true");
+  expect(await screen.findByText("No supported tables.")).toBeTruthy();
+  const saved = vi.mocked(native.saveProject).mock.lastCall![1];
+  expect(saved.catalog).toEqual([]);
+  expect(saved.sql_documents).toEqual([
+    { id: expect.any(String), path: "D:/schema.sql" },
+  ]);
+  expect(native.inspectSqlSchema).toHaveBeenCalledWith(
+    "D:/project",
+    saved.sql_documents?.[0].id,
+  );
+  expect(native.start).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+  fireEvent.click(screen.getByRole("button", { name: "EDA" }));
+  expect(
+    screen.getByRole("tab", { name: /Overview/ }).getAttribute("aria-selected"),
+  ).toBe("true");
+});
+
+it("imports selected SQLite tables into the same catalog as files", async () => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  vi.mocked(chooseDirectory).mockResolvedValue("D:/project");
+  vi.mocked(native.createProject).mockResolvedValue({
+    project: { ...makeProject(), catalog: [], workspace: null },
+    sources: [],
+  });
+  vi.mocked(chooseFile).mockResolvedValue("D:/data.sqlite");
+  vi.mocked(native.discoverDatabases).mockResolvedValue("discover-sqlite");
+  vi.mocked(native.importDatabase).mockResolvedValue("import-sqlite");
+  const table = { database: "main", schema: "main", table: "orders" };
+  const connection = { engine: "sqlite" as const, path: "D:/data.sqlite" };
+  vi.mocked(native.getJob).mockImplementation(async (id) => ({
+    ...makeJob(id),
+    kind: id === "discover-sqlite" ? "database_discovery" : "database_import",
+    status: "succeeded",
+    result:
+      id === "discover-sqlite"
+        ? { databases: ["main"], tables: [table], warnings: [] }
+        : {
+            entries: [
+              {
+                id: "db-orders",
+                alias: "orders",
+                path: "D:/project/database-sources/orders.parquet",
+                fingerprint: null,
+                read_options: defaultReadOptions(),
+                database: { connection, table, connected: true },
+              },
+            ],
+            warnings: [],
+          },
+  }));
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+  const project = await screen.findByRole("region", {
+    name: "Project configuration",
+  });
+  fireEvent.click(
+    within(project).getByRole("button", { name: "Add database" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Add database" });
+  fireEvent.change(within(dialog).getByLabelText("Engine"), {
+    target: { value: "sqlite" },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Choose SQLite file" }),
+  );
+  await within(dialog).findByText("D:/data.sqlite");
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Test and browse" }),
+  );
+  await within(dialog).findByLabelText("main / main / orders");
+  fireEvent.change(within(dialog).getByLabelText("Import mode"), {
+    target: { value: "connected" },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Import tables" }),
+  );
+  await within(project).findByRole("option", { name: "orders" });
+  expect(
+    within(project).getByRole("button", { name: "Refresh table" }),
+  ).toBeTruthy();
+  expect(native.importDatabase).toHaveBeenCalledWith(
+    "D:/project",
+    connection,
+    [table],
+    true,
+    false,
   );
 });

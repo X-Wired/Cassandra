@@ -34,6 +34,7 @@ export function ConvertPage({
   onOutput,
   onRun,
   onRecord,
+  catalogPicker,
 }: {
   readOptions: SourceReadOptions;
   onReadOptions: (value: SourceReadOptions) => void;
@@ -53,6 +54,7 @@ export function ConvertPage({
   onOutput: () => void;
   onRun: () => void;
   onRecord: () => void;
+  catalogPicker?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState<Section | null>(null);
   const cardState = (section: Section) => ({
@@ -111,6 +113,7 @@ export function ConvertPage({
             onInput={onInput}
             onOutput={onOutput}
             disabled={busy}
+            catalogPicker={catalogPicker}
           />
         </ConvertCard>
         <ConvertCard

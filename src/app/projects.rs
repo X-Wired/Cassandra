@@ -31,6 +31,14 @@ pub struct CatalogEntry {
     pub read_options: SourceReadOptions,
     #[serde(default)]
     pub fingerprint: Option<SourceFingerprint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<super::database::DatabaseOrigin>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SqlDocument {
+    pub id: String,
+    pub path: PathBuf,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedQuery {
@@ -107,6 +115,8 @@ pub struct ProjectManifest {
     pub storage_mode: Option<StorageMode>,
     #[serde(default)]
     pub catalog: Vec<CatalogEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sql_documents: Vec<SqlDocument>,
     #[serde(default)]
     pub queries: Vec<SavedQuery>,
     #[serde(default)]
@@ -124,6 +134,8 @@ pub struct ProjectManifest {
 pub struct SourceState {
     pub id: String,
     pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_read_ms: Option<u64>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OpenProject {
@@ -168,15 +180,66 @@ fn validate_project(project: &ProjectManifest) -> Result<()> {
             bail!("Catalog identifiers and SQL aliases must be unique and valid");
         }
     }
+    for document in &project.sql_documents {
+        safe_id(&document.id)?;
+        if !ids.insert(&document.id) || !is_sql_document(&document.path) {
+            bail!("Invalid or duplicate SQL document");
+        }
+    }
     Ok(())
 }
-fn owned_path(root: &Path, relative: &Path) -> Result<PathBuf> {
+pub(super) fn owned_path(root: &Path, relative: &Path) -> Result<PathBuf> {
     let root = crate::execution::storage::canonical_target(root)?;
     let target = crate::execution::storage::canonical_target(&root.join(relative))?;
     if !target.starts_with(&root) {
         bail!("Project artifacts must stay inside the project directory");
     }
     Ok(target)
+}
+
+pub(super) const DATABASE_SOURCES: &str = "database-sources";
+
+pub(super) fn database_source_path(root: &Path, path: &Path, id: &str) -> Result<PathBuf> {
+    let directory = owned_path(root, Path::new(DATABASE_SOURCES))?;
+    let target = crate::execution::storage::canonical_target(path)?;
+    let filename = format!("{id}.parquet");
+    if !target.starts_with(directory)
+        || target
+            .file_name()
+            .is_none_or(|name| name != filename.as_str())
+        || fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+    {
+        bail!("Database source must be a managed Parquet file");
+    }
+    Ok(target)
+}
+
+fn is_sql_document(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
+}
+
+fn collect_project_files(directory: &Path, root: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    let is_root = fs::canonicalize(directory)? == root;
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let path = entry.path();
+        if kind.is_dir() {
+            if !is_root
+                || !matches!(
+                    entry.file_name().to_str(),
+                    Some("runs" | "snapshots" | DATABASE_SOURCES)
+                )
+            {
+                collect_project_files(&path, root, files)?;
+            }
+        } else if kind.is_file() && (is_sql_document(&path) || FileFormat::detect(&path).is_some())
+        {
+            files.push(path);
+        }
+    }
+    Ok(())
 }
 
 fn write_json(path: &Path, value: &impl Serialize, ctx: &ExecutionContext) -> Result<()> {
@@ -214,13 +277,16 @@ pub fn discover_project_sources(root: &Path, inputs: &[PathBuf]) -> Result<Vec<S
         let metadata =
             fs::metadata(input).with_context(|| format!("Opening source {}", input.display()))?;
         if metadata.is_dir() {
-            collect_supported_files(input, &mut paths)?;
-        } else if metadata.is_file() && FileFormat::detect(input).is_some() {
+            collect_project_files(input, &root, &mut paths)?;
+        } else if metadata.is_file()
+            && (is_sql_document(input) || FileFormat::detect(input).is_some())
+        {
             paths.push(input.clone());
         } else {
             bail!("Unsupported source: {}", input.display());
         }
     }
+    paths.sort();
     let mut seen = std::collections::HashSet::new();
     let mut sources = Vec::new();
     for path in paths {
@@ -228,12 +294,18 @@ pub fn discover_project_sources(root: &Path, inputs: &[PathBuf]) -> Result<Vec<S
         if let Ok(relative) = canonical.strip_prefix(&root)
             && (relative == Path::new("project.json")
                 || relative.starts_with("runs")
-                || relative.starts_with("snapshots"))
+                || relative.starts_with("snapshots")
+                || relative.starts_with(DATABASE_SOURCES))
         {
             continue;
         }
-        if seen.insert(canonical) {
-            sources.push(SourceFingerprint::read(&path)?);
+        if seen.insert(canonical.clone()) {
+            let source = if is_sql_document(&path) {
+                &canonical
+            } else {
+                &path
+            };
+            sources.push(SourceFingerprint::read(source)?);
         }
     }
     Ok(sources)
@@ -249,6 +321,7 @@ impl CassandraApp {
             name,
             storage_mode: None,
             catalog: vec![],
+            sql_documents: vec![],
             queries: vec![],
             pipelines: vec![],
             contracts: vec![],
@@ -268,12 +341,26 @@ impl CassandraApp {
             if source.path.is_relative() {
                 source.path = root.join(&source.path);
             }
+            if source.database.is_some() {
+                database_source_path(root, &source.path, &source.id)?;
+            }
+        }
+        for document in &mut project.sql_documents {
+            if document.path.is_relative() {
+                document.path = root.join(&document.path);
+            }
         }
         let sources = project
             .catalog
             .iter()
             .map(|s| SourceState {
                 id: s.id.clone(),
+                last_read_ms: s.database.as_ref().and_then(|_| {
+                    SourceFingerprint::read(&s.path)
+                        .ok()?
+                        .modified_nanos
+                        .and_then(|nanos| (nanos / 1_000_000).try_into().ok())
+                }),
                 status: match SourceFingerprint::read(&s.path) {
                     Err(_) => "missing",
                     Ok(actual) => {
@@ -288,6 +375,92 @@ impl CassandraApp {
             })
             .collect();
         Ok(OpenProject { project, sources })
+    }
+
+    pub(super) fn publish_database_entries(
+        &self,
+        root: &Path,
+        publication: Publication,
+        directory: &Path,
+        entries: &mut [CatalogEntry],
+        ctx: &ExecutionContext,
+        alias_for: impl Fn(
+            &super::database::DatabaseTable,
+            &mut std::collections::HashSet<String>,
+        ) -> String,
+    ) -> Result<()> {
+        let _write = self
+            .project_writes
+            .lock()
+            .map_err(|_| anyhow!("Project storage unavailable"))?;
+        let path = root.join("project.json");
+        let mut current = self.open_project(root)?.project;
+        let mut aliases = current
+            .catalog
+            .iter()
+            .map(|entry| entry.alias.to_ascii_lowercase())
+            .collect();
+        for entry in entries.iter_mut() {
+            let origin = entry.database.as_ref().context("Database origin missing")?;
+            if current.catalog.iter().any(|existing| {
+                existing.database.as_ref().is_some_and(|other| {
+                    other.table == origin.table
+                        && other.connection.same_endpoint(&origin.connection)
+                })
+            }) {
+                bail!(
+                    "Another import already added a selected table. Reload the project before retrying."
+                );
+            }
+            entry.alias = alias_for(&origin.table, &mut aliases);
+        }
+        if let Some(workspace) = &mut current.workspace {
+            workspace
+                .tables
+                .extend(entries.iter().map(|entry| entry.alias.clone()));
+        }
+        current.catalog.extend(entries.iter().cloned());
+        validate_project(&current)?;
+        publication.publish(ctx)?;
+        if let Err(error) = write_json(&path, &current, ctx) {
+            let _ = fs::remove_dir_all(directory);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    pub(super) fn replace_database_source(
+        &self,
+        root: &Path,
+        id: &str,
+        target: &Path,
+        staging: &Path,
+        previous: Option<SourceFingerprint>,
+        ctx: &ExecutionContext,
+    ) -> Result<()> {
+        let _write = self
+            .project_writes
+            .lock()
+            .map_err(|_| anyhow!("Project storage unavailable"))?;
+        let current = self.open_project(root)?.project;
+        if !current.catalog.iter().any(|entry| {
+            entry.id == id
+                && entry
+                    .database
+                    .as_ref()
+                    .is_some_and(|origin| origin.connected)
+                && database_source_path(root, &entry.path, id).is_ok_and(|path| path == target)
+        }) {
+            bail!("Database source changed during refresh");
+        }
+        if let Some(previous) = previous {
+            previous.verify()?;
+        } else if target.try_exists()? {
+            bail!("Database source changed during refresh");
+        }
+        ctx.check()?;
+        fs::rename(staging, target).context("Replacing database source")?;
+        Ok(())
     }
     pub fn save_project(&self, root: &Path, project: &ProjectManifest) -> Result<()> {
         validate_project(project)?;

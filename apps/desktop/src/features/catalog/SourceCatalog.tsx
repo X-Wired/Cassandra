@@ -12,6 +12,8 @@ type SourceCatalogProps = {
   onInspect: (entry: CatalogEntry, refresh?: boolean) => void;
   onLocate: (entry: CatalogEntry) => void;
   onRemove: (entry: CatalogEntry) => void;
+  onRefreshDatabase?: (entry: CatalogEntry) => void;
+  databaseLastRead?: Record<string, number>;
 };
 
 function CompactSourceCatalog({
@@ -22,6 +24,8 @@ function CompactSourceCatalog({
   onInspect,
   onLocate,
   onRemove,
+  onRefreshDatabase,
+  databaseLastRead,
 }: SourceCatalogProps) {
   const [selected, setSelected] = useState("");
   const entry = entries.find((entry) => entry.id === selected) ?? entries[0];
@@ -36,6 +40,18 @@ function CompactSourceCatalog({
   const status = sourceStates[entry.id] ?? "available";
   const unavailable = status === "changed" || status === "missing";
   const columns = metadata[entry.path];
+  const origin = entry.database;
+  const sourceLabel = origin
+    ? [
+        origin.connection.engine === "postgres"
+          ? `${origin.connection.host}:${origin.connection.port}`
+          : origin.connection.path,
+        origin.table.database,
+        origin.table.schema,
+        origin.table.table,
+      ].join(" · ")
+    : entry.path;
+  const lastRead = databaseLastRead?.[entry.id];
   return (
     <section className="project-source-catalog" aria-label="Project sources">
       <div className="project-source-picker">
@@ -57,9 +73,16 @@ function CompactSourceCatalog({
           {status}
         </span>
       </div>
-      <p className="project-source-path" title={entry.path}>
-        {entry.path}
+      <p className="project-source-path" title={sourceLabel}>
+        {sourceLabel}
       </p>
+      {origin && (
+        <small className="project-database-origin">
+          {origin.connected ? "Connected" : "Local copy"}
+          {lastRead !== undefined &&
+            ` · Last read ${new Date(lastRead).toLocaleString()}`}
+        </small>
+      )}
       <div className="project-source-actions">
         <button
           className="button secondary small"
@@ -76,7 +99,15 @@ function CompactSourceCatalog({
         >
           <Search size={12} /> Schema
         </button>
-        {unavailable && (
+        {entry.database?.connected && onRefreshDatabase && (
+          <button
+            className="button secondary small"
+            onClick={() => onRefreshDatabase(entry)}
+          >
+            <RefreshCw size={12} /> Refresh table
+          </button>
+        )}
+        {unavailable && !entry.database && (
           <>
             <button
               className="button secondary small"
@@ -119,27 +150,19 @@ function CompactSourceCatalog({
 }
 
 export function SourceCatalog({
-  entries,
-  sourceStates,
-  metadata,
-  onExplore,
-  onInspect,
-  onLocate,
-  onRemove,
   compact = false,
+  ...props
 }: SourceCatalogProps & { compact?: boolean }) {
-  if (compact)
-    return (
-      <CompactSourceCatalog
-        entries={entries}
-        sourceStates={sourceStates}
-        metadata={metadata}
-        onExplore={onExplore}
-        onInspect={onInspect}
-        onLocate={onLocate}
-        onRemove={onRemove}
-      />
-    );
+  if (compact) return <CompactSourceCatalog {...props} />;
+  const {
+    entries,
+    sourceStates,
+    metadata,
+    onExplore,
+    onInspect,
+    onLocate,
+    onRemove,
+  } = props;
   if (!entries.length) return null;
   return (
     <PageItems
@@ -161,7 +184,7 @@ export function SourceCatalog({
             </button>
             <span title={entry.path}>{entry.path}</span>
             <small>{status}</small>
-            {unavailable && (
+            {unavailable && !entry.database && (
               <>
                 <button onClick={() => onInspect(entry, true)}>
                   Refresh source

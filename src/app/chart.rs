@@ -404,6 +404,7 @@ mod tests {
                 path,
                 read_options: Default::default(),
                 fingerprint: None,
+                database: None,
             }],
             series: vec![
                 ChartSeries {

@@ -1,4 +1,5 @@
 import { ArrowDownToLine, ChevronRight, FolderOpen } from "lucide-react";
+import type { ReactNode } from "react";
 
 export function ConvertFiles({
   input,
@@ -9,6 +10,7 @@ export function ConvertFiles({
   onInput,
   onOutput,
   disabled,
+  catalogPicker,
 }: {
   input: string;
   output: string;
@@ -18,6 +20,7 @@ export function ConvertFiles({
   onInput: () => void;
   onOutput: () => void;
   disabled: boolean;
+  catalogPicker?: ReactNode;
 }) {
   return (
     <div className="convert-files">
@@ -37,6 +40,7 @@ export function ConvertFiles({
           <span />
         </button>
       </div>
+      {!directory && catalogPicker}
       <div className="convert-paths">
         <div>
           <span className="convert-field-label">

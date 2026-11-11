@@ -25,6 +25,8 @@ export type ProjectPageProps = {
   workspaceActions: ReactNode;
   onAddFiles: () => void;
   onAddFolder: () => void;
+  onAddDatabase?: () => void;
+  sqlDocumentActions?: ReactNode;
   onDropSources: (paths: string[]) => void;
   onError: (error: unknown) => void;
   executionSettings: ReactNode;
@@ -57,6 +59,7 @@ export function ProjectPage(props: ProjectPageProps) {
     workspaceActions,
     onAddFiles,
     onAddFolder,
+    onAddDatabase,
     onDropSources,
     onError,
     executionSettings,
@@ -157,9 +160,11 @@ export function ProjectPage(props: ProjectPageProps) {
             busy={busy}
             onAddFiles={onAddFiles}
             onAddFolder={onAddFolder}
+            onAddDatabase={onAddDatabase}
             onDrop={onDropSources}
             onError={onError}
           />
+          {props.sqlDocumentActions}
           {sources}
         </section>
         <section
