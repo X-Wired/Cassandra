@@ -957,7 +957,12 @@ it("compares every dataset in Sample and Full and requests full density for the 
     .getAllByRole("button")
     .map((button) => button.textContent);
   expect(labels).not.toContain("Projects");
-  expect(labels.slice(-3)).toEqual(["Compare", "Convert", "Record"]);
+  expect(labels.slice(-4)).toEqual([
+    "Compare",
+    "Machine Learning",
+    "Convert",
+    "Record",
+  ]);
 });
 
 it("moves report export to Convert and lets it run without first opening an EDA profile", async () => {

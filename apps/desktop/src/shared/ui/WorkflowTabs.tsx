@@ -4,16 +4,24 @@ import "./workflow.css";
 export function WorkflowTabs({
   label,
   tabs,
+  selectedTab,
+  onTabChange,
 }: {
   label: string;
   tabs: { name: string; content: ReactNode; unmount?: boolean }[];
+  selectedTab?: string;
+  onTabChange?: (name: string) => void;
 }) {
   const id = useId();
   const [selected, setSelected] = useState(tabs[0].name);
   const index = Math.max(
     0,
-    tabs.findIndex((tab) => tab.name === selected),
+    tabs.findIndex((tab) => tab.name === (selectedTab ?? selected)),
   );
+  const selectTab = (name: string) => {
+    setSelected(name);
+    onTabChange?.(name);
+  };
   return (
     <div className="workflow-tabs">
       <div
@@ -29,7 +37,7 @@ export function WorkflowTabs({
           }[event.key];
           if (next === undefined) return;
           event.preventDefault();
-          setSelected(tabs[next].name);
+          selectTab(tabs[next].name);
           document.getElementById(`${id}-tab-${next}`)?.focus();
         }}
       >
@@ -42,7 +50,7 @@ export function WorkflowTabs({
             aria-controls={`${id}-panel-${i}`}
             aria-selected={i === index}
             tabIndex={i === index ? 0 : -1}
-            onClick={() => setSelected(name)}
+            onClick={() => selectTab(name)}
           >
             {name}
           </button>

@@ -189,7 +189,11 @@ packages. Read manifests and lockfiles for exact dependency versions.
   Add database discovers PostgreSQL databases and tables or opens a SQLite file
   read-only. Rust stages selected tables as Parquet and publishes them as normal
   catalog sources. Connected sources use the last local copy and refresh on
-  demand in the same path. PostgreSQL passwords are session-scoped unless the
+  demand in the same path. Add quick source can register CSV paths without
+  inspection, attach PostgreSQL/SQLite table references without copying rows,
+  and load a selected `.sql` query into SQL Lab. An attached database table is
+  staged as Parquet on first use; the initial attachment only saves its
+  connection and table metadata. PostgreSQL passwords are session-scoped unless the
   user chooses to save them in the system credential store. The project
   manifest contains connection metadata and no passwords.
   Project `.sql` documents are registered separately from datasets. EDA's Entity
@@ -226,7 +230,8 @@ packages. Read manifests and lockfiles for exact dependency versions.
 | `configure_file_menu`, `confirm_project_close`, `exit_application` | Synchronize File menu availability, choose how to handle unsaved project changes, and exit after workspace cleanup |
 | `read_pipeline`, `write_pipeline` | Load/save the existing pipeline configuration |
 | `discover_project_sources` | Project folder and selected absolute file or folder paths to source fingerprints. Skips the project's manifest and run/snapshot artifacts |
-| `start_database_discovery`, `start_database_import`, `start_database_refresh` | Native jobs for read-only metadata discovery, staged Parquet import, and manual refresh of an existing connected source |
+| `start_database_discovery`, `start_database_import`, `start_database_attach`, `start_database_refresh` | Native jobs for read-only metadata discovery, staged Parquet import, metadata-only registration of connected table references, and refresh/materialization of an existing connected source |
+| `read_sql_file` | Read a user-selected `.sql` query file up to 10 MiB into SQL Lab |
 | `forget_database_password`, `clear_database_session` | Remove a connection password from the system store or clear in-memory database credentials |
 | `start_sql_schema` | Project path and registered SQL document ID to a job returning declared tables, columns, keys and analysis warnings |
 | `discover_quality_contracts` | Absolute project/source folder to recursively discovered valid YAML/YML quality contract paths; skips hidden, build and run folders and symlinks |
@@ -483,6 +488,78 @@ loading never executes a query or restores an export destination. Unfinished
 attempts become interrupted when restored. Nonproject query history is retained
 locally in webview storage separately from project manifests and run artifacts.
 
+## Local Machine Learning
+
+The Machine Learning page owns its draft across desktop navigation. Only its
+Train action submits a frozen request to `start_ml_training`. The native
+adapter uses the existing job queue, events and reconciliation. The shared Rust
+use case reads catalog inputs with their original read options, validates
+fingerprints, projects the requested columns, and checks join cardinality and
+estimated output against the runtime budget before materialization.
+
+Source inspections also drive column availability in the training setup.
+Incompatible append columns remain visible but disabled, as do unsupported
+predictors, task targets, evaluation columns and mismatched or repeated join
+keys. Reserved target/evaluation columns cannot be selected for conflicting
+roles. Controls explain unavailable choices; native training validation remains
+authoritative for data values and execution constraints.
+
+Each accepted training job uses a fresh supervised Python process. Protocol 1
+uses bounded JSON lines over standard input and output for negotiation,
+progress and results. A private temporary Parquet contains the training input.
+The worker shares one split across all selected estimators, fits preprocessing
+only on training rows and returns bounded diagnostics. Cancellation during
+Python processing terminates the child. Rust publishes the report and model
+artifacts together after the worker exits. Project artifacts use `runs/ml`
+and the project's source storage policy. Standalone artifacts belong to the
+active workspace session. The webview uses typed IPC for availability, history
+and export. Export wraps a fitted `.skops` pipeline, input schema and package
+versions in a ZIP.
+
+The model catalog has 8 classification, 10 regression and 5 clustering choices:
+logistic regression, Gaussian Naive Bayes, linear regression, Ridge, Lasso,
+Elastic Net, decision trees, random forests, Extra Trees, gradient boosting,
+nearest neighbors, SVC/SVR, K-Means, Gaussian Mixture, Mini-Batch K-Means,
+Bisecting K-Means and Mean Shift. Tagged model DTOs and bounded hyperparameters
+are validated in Rust; `shared/native/mlModels.ts` supplies runtime model guards
+to both the IPC decoder and setup validation. Existing protocol-1 model shapes
+are unchanged. `apps/ml-worker/test_models.json` is a shared test fixture for
+Rust serialization/task validation, frontend configuration and Python training,
+diagnostics and artifact reloads.
+
+All clustering estimators predict on the shared holdout after fitting only on
+training rows. Mean Shift derives its cluster count from bandwidth; a model
+finding more than 20 centers fails with a parameter hint while remaining models
+continue. Nearest-neighbor counts are checked against training rows. Numeric
+scaling covers linear, neighbor, SVM and clustering models. Tree ensembles keep
+bounded depths/leaf counts and one worker thread; SVM uses a bounded kernel cache.
+The export README includes the standard scikit-learn internal types needed to
+reload Bisecting K-Means with skops. No custom estimator classes or additional
+runtime dependencies are introduced.
+
+Each successful model card keeps metrics and adjacent Export model / Plots
+actions. Plots opens a feature-local modal using only the saved diagnostic DTO;
+it performs no IPC, training or dataset writes. `MlPlots.tsx` renders the
+confusion matrix and per-class scores, regression scatter/residual distribution,
+or clustering projection and counts. Per-class ratios and histogram bins derive
+only from bounded report diagnostics. Plot coverage distinguishes sampled points
+from full test-partition counts. The modal contains keyboard focus, closes with
+Escape or its backdrop and restores the Plots trigger; replacing the run
+unmounts its viewer. Models without diagnostics explain the disabled action.
+
+Protocol 1 adds an optional, backward-compatible `ModelResult.plots` object.
+During evaluation the worker stores up to 150 aligned test predictions/targets,
+the first six numeric predictor columns (missing coordinates are null), a
+classification PCA projection and up to 20 encoded feature weights when the
+estimator exposes impurity importance or coefficients. The classification PCA
+fits only a bounded sample of training rows. Rust and the native decoder validate
+array bounds/alignment; old reports without the field remain readable. Runs with
+more than four models bound the original diagnostic scatters to 400 points to
+keep the combined JSON frame below the protocol limit; metrics still use every
+test row. The browser only plots these saved arrays. Scatter plots are paged by
+six and separated from Diagnostics and Importance tabs, with a clear message for
+legacy runs that did not save the additional data.
+
 ## Target architecture and incremental evolution
 
 ```mermaid
@@ -564,8 +641,8 @@ write from silently shipping an empty stylesheet. Run `npm run test:assets` for
 the packaging guard's regression checks.
 
 Root Rust needs an edition-2024 toolchain. Desktop builds also need Node/npm and
-Tauri platform prerequisites. Python is only for the legacy edition or development
-utilities, not the native runtime. Cargo `--offline` works when dependencies are
+Tauri platform prerequisites. The local ML service bundles its Python runtime.
+Cargo `--offline` works when dependencies are
 cached. `npm run build` type-checks and builds; it does not run UI tests; run `npm test` separately.
 
 For behavior changes, test the affected engine/use case, relevant CLI behavior,

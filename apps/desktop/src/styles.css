@@ -1935,6 +1935,51 @@ button:disabled {
   padding: 28px;
   box-shadow: 0 25px 100px #0008;
 }
+.quick-source-dialog {
+  width: min(520px, 95vw);
+}
+.quick-source-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.quick-source-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #353742;
+  border-radius: 8px;
+  background: #20212a;
+  color: var(--text);
+  text-align: left;
+}
+.quick-source-choice:hover:not(:disabled) {
+  border-color: #7467ad;
+  background: #292633;
+}
+.quick-source-choice:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.quick-source-choice > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #b4a6ff;
+}
+.quick-source-choice span {
+  display: grid;
+  gap: 4px;
+}
+.quick-source-choice strong {
+  font-size: 12px;
+}
+.quick-source-choice small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
 .dialog-panel .table-scroll {
   max-height: 320px;
   margin: 18px 0;

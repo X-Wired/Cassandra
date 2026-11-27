@@ -1,4 +1,6 @@
 import type * as T from "./types";
+import type * as Ml from "./mlTypes";
+import { isMlAlgorithm, isMlModel } from "./mlModels";
 export const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === "string";
@@ -604,6 +606,204 @@ const catalog = (v: unknown) =>
       }),
     ),
   });
+const mlTask = choices("classification", "regression", "clustering");
+const mlJoin = (v: unknown) =>
+  fields(v, {
+    source_id: str,
+    how: choices("left", "inner"),
+    cardinality: choices(
+      "one_to_one",
+      "one_to_many",
+      "many_to_one",
+      "many_to_many",
+    ),
+    keys: array((key) => fields(key, { left: str, right: str })),
+  });
+const mlRequest = (v: unknown) =>
+  fields(v, {
+    sources: array(catalog),
+    combine: (value) =>
+      record(value) &&
+      (value.kind === "append" ||
+        fields(value, {
+          kind: choices("join"),
+          base_id: str,
+          steps: array(mlJoin),
+        })),
+    task: mlTask,
+    predictors: strings,
+    target: nullable(str),
+    split: (value) =>
+      record(value) &&
+      num(value.test_percent) &&
+      (value.kind === "random" ||
+        (choices("group", "temporal")(value.kind) && str(value.column))),
+    seed: num,
+    models: array(isMlModel),
+  });
+const isMlSummary = (v: unknown): v is Ml.MlSummary =>
+  fields(v, {
+    id: str,
+    started_unix_ms: num,
+    task: mlTask,
+    models: array(isMlAlgorithm),
+    status: choices("succeeded", "partial", "failed", "cancelled"),
+  });
+export const isMlHistory = (v: unknown): v is Ml.MlSummary[] =>
+  array(isMlSummary)(v);
+export const isMlCapabilities = (v: unknown): v is Ml.MlCapabilities =>
+  fields(v, {
+    available: bool,
+    reason: nullable(str),
+    protocol: num,
+  });
+const mlDiagnostic = (v: unknown) => {
+  if (!record(v)) return false;
+  if (v.kind === "classification") {
+    const { labels, matrix } = v;
+    return (
+      Array.isArray(labels) &&
+      strings(labels) &&
+      labels.length <= 50 &&
+      Array.isArray(matrix) &&
+      matrix.length === labels.length &&
+      matrix.every(
+        (row) =>
+          Array.isArray(row) && row.length === labels.length && numbers(row),
+      )
+    );
+  }
+  if (v.kind === "regression") {
+    const { actual, predicted, residual } = v;
+    return (
+      Array.isArray(actual) &&
+      Array.isArray(predicted) &&
+      Array.isArray(residual) &&
+      actual.length <= 1000 &&
+      actual.length === predicted.length &&
+      actual.length === residual.length &&
+      numbers(actual) &&
+      numbers(predicted) &&
+      numbers(residual)
+    );
+  }
+  const { x, y, labels } = v;
+  return (
+    v.kind === "clustering" &&
+    Array.isArray(x) &&
+    Array.isArray(y) &&
+    Array.isArray(labels) &&
+    x.length <= 1000 &&
+    x.length === y.length &&
+    x.length === labels.length &&
+    numbers(x) &&
+    numbers(y) &&
+    numbers(labels) &&
+    fields(v, {
+      components: (n) => n === 1 || n === 2,
+      silhouette_rows: num,
+      clusters: array((value) => fields(value, { label: num, count: num })),
+    })
+  );
+};
+const mlPlotData = (v: unknown) => {
+  if (
+    !record(v) ||
+    !Array.isArray(v.predicted) ||
+    !numbers(v.predicted) ||
+    v.predicted.length > 150 ||
+    !v.predicted.length
+  )
+    return false;
+  const rows = v.predicted.length;
+  const values = (value: unknown) =>
+    Array.isArray(value) && value.length === rows && numbers(value);
+  return fields(v, {
+    predicted: values,
+    actual: nullable(values),
+    features: (value) =>
+      Array.isArray(value) &&
+      value.length <= 6 &&
+      value.every((feature) =>
+        fields(feature, {
+          name: str,
+          values: (points) =>
+            Array.isArray(points) &&
+            points.length === rows &&
+            points.every(nullable(num)),
+        }),
+      ),
+    projection: nullable((value) =>
+      fields(value, {
+        x: values,
+        y: values,
+        components: (n) => n === 1 || n === 2,
+      }),
+    ),
+    importance: nullable((value) =>
+      fields(value, {
+        method: choices("impurity", "absolute_coefficient"),
+        features: (features) =>
+          Array.isArray(features) &&
+          features.length <= 20 &&
+          features.every((feature) =>
+            fields(feature, { name: str, value: (n) => num(n) && n >= 0 }),
+          ),
+      }),
+    ),
+  });
+};
+export const isMlReport = (v: unknown): v is Ml.MlReport =>
+  fields(v, {
+    protocol: (value) => value === 1,
+    summary: isMlSummary,
+    request: mlRequest,
+    fingerprints: array(fingerprint),
+    snapshots: array((value) =>
+      fields(value, { original: fingerprint, snapshot: str, sha256: str }),
+    ),
+    sources: array((value) => fields(value, { source_id: str, rows: num })),
+    joins: array((value) =>
+      fields(value, {
+        source_id: str,
+        left_rows: num,
+        right_rows: num,
+        matched_left: num,
+        matched_right: num,
+        unmatched_left: num,
+        unmatched_right: num,
+        discarded_left: num,
+        discarded_right: num,
+        output_rows: num,
+      }),
+    ),
+    versions: map(str),
+    error: nullable(str),
+    training: nullable((value) =>
+      fields(value, {
+        train_rows: num,
+        test_rows: num,
+        excluded_rows: num,
+        features: array((feature) =>
+          fields(feature, {
+            name: str,
+            kind: choices("numeric", "categorical"),
+          }),
+        ),
+        models: array((model) =>
+          fields(model, {
+            metrics: map(nullable(num)),
+            diagnostic: nullable(mlDiagnostic),
+            plots: optional(nullable(mlPlotData)),
+            error: nullable(str),
+            warnings: strings,
+          }),
+        ),
+      }),
+    ),
+  });
+export const mlJobReport = (v: unknown): Ml.MlReport | null =>
+  record(v) && isMlReport(v.report) ? v.report : null;
 export const isDatabaseDiscovery = (v: unknown): v is T.DatabaseDiscovery =>
   fields(v, {
     databases: strings,

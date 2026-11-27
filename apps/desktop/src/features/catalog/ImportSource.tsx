@@ -94,7 +94,11 @@ export function ImportSource({
       >
         <div className="toolbar">
           <h2 id="import-title">Inspect and import source</h2>
-          <button ref={closeButton} onClick={onClose}>
+          <button
+            className="button secondary"
+            ref={closeButton}
+            onClick={onClose}
+          >
             Close
           </button>
         </div>

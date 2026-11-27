@@ -32,17 +32,21 @@ const tableKey = (table: DatabaseTable) =>
 export function DatabaseDialog({
   path,
   source,
+  mode = "import",
   run,
   cancel,
   onImport,
+  onQuickAdd,
   onRefresh,
   onClose,
 }: {
   path: string;
   source: CatalogEntry | null;
+  mode?: "import" | "quick";
   run: ProjectJob;
   cancel: (id: string) => Promise<void>;
   onImport: (result: DatabaseImport) => void;
+  onQuickAdd?: (result: DatabaseImport) => void;
   onRefresh: (result: DatabaseRefresh) => void;
   onClose: () => void;
 }) {
@@ -169,7 +173,11 @@ export function DatabaseDialog({
         <Database size={17} aria-hidden="true" />
         <div>
           <h2 id="database-dialog-title">
-            {refresh ? "Refresh database table" : "Add database"}
+            {refresh
+              ? "Refresh database table"
+              : mode === "quick"
+                ? "Add quick SQL sources"
+                : "Add database"}
           </h2>
           {refresh && <p>{label(refresh.table)}</p>}
         </div>
@@ -490,30 +498,37 @@ export function DatabaseDialog({
                     </div>
                   </section>
                 )}
-                <div className="database-import-mode">
-                  <label>
-                    Import mode
-                    <select
-                      value={connected ? "connected" : "copy"}
-                      onChange={(event) =>
-                        setConnected(event.target.value === "connected")
-                      }
-                    >
-                      <option value="copy">Local copy</option>
-                      <option value="connected">
-                        Connected · manual refresh
-                      </option>
-                    </select>
-                  </label>
-                  <small>
-                    {connected
-                      ? "Use the local copy offline. Refresh from the database when needed."
-                      : "Keep a fixed copy in this project for offline analysis."}
-                  </small>
-                </div>
+                {mode === "quick" ? (
+                  <p className="database-feedback">
+                    Tables are registered as references. Cassandra creates a
+                    local snapshot when you first use a table.
+                  </p>
+                ) : (
+                  <div className="database-import-mode">
+                    <label>
+                      Import mode
+                      <select
+                        value={connected ? "connected" : "copy"}
+                        onChange={(event) =>
+                          setConnected(event.target.value === "connected")
+                        }
+                      >
+                        <option value="copy">Local copy</option>
+                        <option value="connected">
+                          Connected · manual refresh
+                        </option>
+                      </select>
+                    </label>
+                    <small>
+                      {connected
+                        ? "Use the local copy offline. Refresh from the database when needed."
+                        : "Keep a fixed copy in this project for offline analysis."}
+                    </small>
+                  </div>
+                )}
               </>
             )}
-            {postgres && (refresh || connected) && (
+            {postgres && (refresh || connected || mode === "quick") && (
               <label className="database-check">
                 <input
                   type="checkbox"
@@ -629,24 +644,43 @@ export function DatabaseDialog({
               disabled={busy || !selected.size}
               onClick={() =>
                 void perform(async () => {
-                  const result = await run(
-                    "database_import",
-                    () =>
-                      native.importDatabase(
-                        path,
-                        connection,
-                        tables.filter((table) => selected.has(tableKey(table))),
-                        connected,
-                        remember,
-                      ),
-                    isDatabaseImport,
-                    setJob,
+                  const selectedTables = tables.filter((table) =>
+                    selected.has(tableKey(table)),
                   );
-                  onImport(result);
+                  if (mode === "quick") {
+                    const result = await run(
+                      "database_attach",
+                      () =>
+                        native.attachDatabase(
+                          path,
+                          connection,
+                          selectedTables,
+                          remember,
+                        ),
+                      isDatabaseImport,
+                      setJob,
+                    );
+                    onQuickAdd?.(result);
+                  } else {
+                    const result = await run(
+                      "database_import",
+                      () =>
+                        native.importDatabase(
+                          path,
+                          connection,
+                          selectedTables,
+                          connected,
+                          remember,
+                        ),
+                      isDatabaseImport,
+                      setJob,
+                    );
+                    onImport(result);
+                  }
                 })
               }
             >
-              Import tables
+              {mode === "quick" ? "Add selected sources" : "Import tables"}
             </button>
           )}
         </div>

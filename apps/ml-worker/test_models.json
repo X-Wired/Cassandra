@@ -1,0 +1,31 @@
+{
+  "classification": [
+    { "algorithm": "logistic_regression", "c": 1 },
+    { "algorithm": "random_forest", "trees": 100, "depth": 12 },
+    { "algorithm": "decision_tree", "depth": 8, "min_samples_leaf": 1 },
+    { "algorithm": "extra_trees", "trees": 100, "depth": 12, "min_samples_leaf": 1 },
+    { "algorithm": "gradient_boosting", "estimators": 100, "depth": 3, "learning_rate": 0.1, "subsample": 1 },
+    { "algorithm": "k_nearest_neighbors", "neighbors": 5, "weights": "uniform", "p": 2 },
+    { "algorithm": "svm_classifier", "c": 1, "kernel": "rbf", "gamma": "scale", "degree": 3 },
+    { "algorithm": "gaussian_naive_bayes", "var_smoothing": 1e-9 }
+  ],
+  "regression": [
+    { "algorithm": "ridge", "alpha": 1 },
+    { "algorithm": "random_forest", "trees": 100, "depth": 12 },
+    { "algorithm": "linear_regression", "fit_intercept": true },
+    { "algorithm": "lasso", "alpha": 1, "max_iter": 1000 },
+    { "algorithm": "elastic_net", "alpha": 1, "l1_ratio": 0.5, "max_iter": 1000 },
+    { "algorithm": "decision_tree", "depth": 8, "min_samples_leaf": 1 },
+    { "algorithm": "extra_trees", "trees": 100, "depth": 12, "min_samples_leaf": 1 },
+    { "algorithm": "gradient_boosting", "estimators": 100, "depth": 3, "learning_rate": 0.1, "subsample": 1 },
+    { "algorithm": "k_nearest_neighbors", "neighbors": 5, "weights": "uniform", "p": 2 },
+    { "algorithm": "svm_regressor", "c": 1, "kernel": "rbf", "gamma": "scale", "degree": 3, "epsilon": 0.1 }
+  ],
+  "clustering": [
+    { "algorithm": "k_means", "clusters": 3 },
+    { "algorithm": "gaussian_mixture", "clusters": 3 },
+    { "algorithm": "mini_batch_k_means", "clusters": 3, "batch_size": 1024, "max_iter": 100 },
+    { "algorithm": "bisecting_k_means", "clusters": 3, "strategy": "biggest_inertia", "max_iter": 300 },
+    { "algorithm": "mean_shift", "bandwidth": 1, "bin_seeding": true, "max_iter": 300 }
+  ]
+}

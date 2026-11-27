@@ -56,3 +56,17 @@ jobs:
       - name: Desktop build
         working-directory: apps/desktop
         run: npm run build:tauri -- --no-bundle
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: apps/ml-worker/requirements*.txt
+      - name: Frozen ML worker and Rust integration
+        if: runner.os == 'Windows'
+        run: |
+          python -m pip install --only-binary=:all: -r apps/ml-worker/requirements-build.txt
+          python apps/ml-worker/build_worker.py
+          export CASSANDRA_ML_TEST_WORKER="$(cygpath -aw target/ml-bundle/ml-worker/cassandra-ml-worker.exe)"
+          python -m unittest discover -s apps/ml-worker -v
+          cargo test --locked packaged_ml_training_history_export_and_cancel -- --ignored

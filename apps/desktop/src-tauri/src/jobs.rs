@@ -78,6 +78,21 @@ impl JobManager {
     where
         F: FnOnce(Arc<AtomicBool>) -> anyhow::Result<Value> + Send + 'static,
     {
+        self.start_with_progress(app, kind, title, |cancel, _| run(cancel))
+    }
+
+    pub fn start_with_progress<F>(
+        &self,
+        app: &AppHandle,
+        kind: &str,
+        title: &str,
+        run: F,
+    ) -> Result<String, IpcError>
+    where
+        F: FnOnce(Arc<AtomicBool>, &mut dyn FnMut(&str, Option<String>)) -> anyhow::Result<Value>
+            + Send
+            + 'static,
+    {
         let id = format!("job-{}", self.next_id.fetch_add(1, Ordering::Relaxed) + 1);
         let limits =
             cassandra::execution::RuntimeLimits::configured().map_err(IpcError::operation)?;
@@ -140,7 +155,15 @@ impl JobManager {
                     )),
                     Ok(Some(_)) => {
                         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            run(cancel.clone())
+                            run(cancel.clone(), &mut |stage, message| {
+                                let mut update = running.clone();
+                                update.stage = stage.to_owned();
+                                update.message = message;
+                                if let Some(state) = worker_app.try_state::<super::DesktopState>() {
+                                    state.jobs.record(update.clone());
+                                }
+                                let _ = worker_app.emit(EVENT_NAME, update);
+                            })
                         })) {
                             Ok(result) => result,
                             Err(_) => Err(anyhow::anyhow!("Background worker panicked")),

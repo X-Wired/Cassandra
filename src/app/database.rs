@@ -789,6 +789,55 @@ impl DatabaseConnection {
 }
 
 impl CassandraApp {
+    pub fn add_quick_database_sources(
+        &self,
+        root: &Path,
+        connection: DatabaseConnection,
+        tables: Vec<DatabaseTable>,
+    ) -> Result<DatabaseImport> {
+        if tables.is_empty() || tables.len() > 10_000 {
+            bail!("Select between 1 and 10,000 tables");
+        }
+        let connection = connection.normalized()?;
+        let ctx = ExecutionContext::new(Default::default(), Default::default())?;
+        let directory = projects::owned_path(root, Path::new(projects::DATABASE_SOURCES))?;
+        let mut seen = HashSet::new();
+        let mut entries = Vec::new();
+        for table in tables {
+            if table.database.trim().is_empty()
+                || table.schema.trim().is_empty()
+                || table.table.trim().is_empty()
+                || table.database.contains('\0')
+                || table.schema.contains('\0')
+                || table.table.contains('\0')
+            {
+                bail!("Selected database table has an invalid name");
+            }
+            if !seen.insert(table.clone()) {
+                continue;
+            }
+            let id = unique_id();
+            let filename = format!("{id}.parquet");
+            entries.push(CatalogEntry {
+                id: id.clone(),
+                alias: String::new(),
+                path: directory.join(&id).join(filename),
+                read_options: Default::default(),
+                fingerprint: None,
+                database: Some(DatabaseOrigin {
+                    connection: connection.clone(),
+                    table,
+                    connected: true,
+                }),
+            });
+        }
+        let entries = self.register_database_entries(root, entries, &ctx, alias_for)?;
+        Ok(DatabaseImport {
+            entries,
+            warnings: vec![],
+        })
+    }
+
     pub fn import_database(
         &self,
         root: &Path,

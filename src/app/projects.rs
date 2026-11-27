@@ -362,6 +362,9 @@ impl CassandraApp {
                         .and_then(|nanos| (nanos / 1_000_000).try_into().ok())
                 }),
                 status: match SourceFingerprint::read(&s.path) {
+                    Err(_) if s.database.as_ref().is_some_and(|origin| origin.connected) => {
+                        "available"
+                    }
                     Err(_) => "missing",
                     Ok(actual) => {
                         if s.fingerprint.as_ref().is_some_and(|old| *old != actual) {
@@ -427,6 +430,56 @@ impl CassandraApp {
             return Err(error);
         }
         Ok(())
+    }
+
+    pub(super) fn register_database_entries(
+        &self,
+        root: &Path,
+        entries: Vec<CatalogEntry>,
+        ctx: &ExecutionContext,
+        alias_for: impl Fn(
+            &super::database::DatabaseTable,
+            &mut std::collections::HashSet<String>,
+        ) -> String,
+    ) -> Result<Vec<CatalogEntry>> {
+        let _write = self
+            .project_writes
+            .lock()
+            .map_err(|_| anyhow!("Project storage unavailable"))?;
+        let path = root.join("project.json");
+        let mut current = self.open_project(root)?.project;
+        let mut aliases = current
+            .catalog
+            .iter()
+            .map(|entry| entry.alias.to_ascii_lowercase())
+            .collect();
+        let mut registered: Vec<CatalogEntry> = Vec::new();
+        for mut entry in entries {
+            let origin = entry.database.as_ref().context("Database origin missing")?;
+            let duplicate = current.catalog.iter().chain(&registered).any(|existing| {
+                existing.database.as_ref().is_some_and(|other| {
+                    other.table == origin.table
+                        && other.connection.same_endpoint(&origin.connection)
+                })
+            });
+            if duplicate {
+                continue;
+            }
+            entry.alias = alias_for(&origin.table, &mut aliases);
+            registered.push(entry);
+        }
+        if registered.is_empty() {
+            return Ok(registered);
+        }
+        if let Some(workspace) = &mut current.workspace {
+            workspace
+                .tables
+                .extend(registered.iter().map(|entry| entry.alias.clone()));
+        }
+        current.catalog.extend(registered.iter().cloned());
+        validate_project(&current)?;
+        write_json(&path, &current, ctx)?;
+        Ok(registered)
     }
 
     pub(super) fn replace_database_source(
@@ -506,7 +559,7 @@ impl CassandraApp {
             &ExecutionContext::new(Default::default(), Default::default())?,
         )
     }
-    fn snapshot_source(
+    pub(super) fn snapshot_source(
         &self,
         root: &Path,
         path: &Path,

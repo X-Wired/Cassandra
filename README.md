@@ -12,8 +12,12 @@ files, settings and run history. Your data stays on your device.
 
 ### Windows
 
-Download `cassandra-desktop.exe` for Windows x64 and double-click it to open
-Cassandra. The optional command-line tool is available as `cassandra.exe`.
+For Machine Learning, download and extract `cassandra-windows-x64.zip`, then
+open `cassandra-desktop.exe` from the extracted folder. Keep the `ml-worker`
+folder beside the executable. The package includes its own Python runtime, so
+you do not need Python installed.
+The standalone desktop executable and the optional `cassandra.exe`
+command-line tool are also available separately.
 [GitHub Releases](https://github.com/X-Wired/Cassandra/releases/latest)
 
 To build the app, get a copy of this repository and open PowerShell in the folder
@@ -25,8 +29,9 @@ then run the build script and open the app.
 .\bin\cassandra-desktop.exe
 ```
 
-The script puts the desktop app and the optional command-line tool
-(`cassandra.exe`) in `bin/`.
+The script puts the executables, the ML worker, and `cassandra-windows-x64.zip`
+in `bin/`. Building the ML package requires 64-bit CPython 3.14. Use
+`.\build.ps1 -WithoutMl` in PowerShell to build the two Rust executables.
 
 ### macOS and Linux
 
@@ -42,7 +47,83 @@ npm run build:tauri
 Open the app bundle or install the package from the location printed at the end
 of the build.
 
+To include Machine Learning in a locally built package, run these commands from
+the repository root with CPython 3.14 for the target platform.
+
+```bash
+python3.14 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r apps/ml-worker/requirements-build.txt
+.venv/bin/python apps/ml-worker/build_worker.py
+cd apps/desktop
+npm ci
+npm run build:tauri -- --config src-tauri/tauri.ml.conf.json
+```
+
 ## How to use
+
+### Train and evaluate a model
+
+1. Open **Machine Learning** and select catalog sources under **Data**. For
+   several sources, choose **Append rows** or configure the key pairs, order and
+   cardinality under **Join by keys**. Select predictor columns.
+2. Under **Models**, choose **Classification**, **Regression** or **Clustering**.
+   Set a target for a supervised task, select the models to train and adjust
+   their parameters. Under **Evaluation**, choose a random, temporal or group split.
+3. Select **Train model** or **Train models** to start the local job. Review
+   metrics in **Performance** and select **Plots** beside a model's export button
+   for its evaluation charts. Select **Export model** to save a
+   ZIP with the fitted model, preprocessing and its input schema.
+
+**Plots** opens a separate viewer with the saved test results. Classification
+shows a confusion matrix and precision/recall/F1 by class; regression shows
+actual vs. predicted values, residuals and their distribution; clustering shows
+the component projection and cluster sizes. Sampled plots identify their coverage.
+Opening plots does not retrain the model or change source data.
+
+New training runs also save **Scatter plots**: pairs of numeric predictors,
+actual/predicted outcomes and errors against each predictor, and classification
+PCA projections colored by actual class, predicted class or errors. Browse plots
+in pages of six. These use up to 150 shared test rows and the first six numeric
+predictors; missing coordinate pairs are omitted. The **Diagnostics** tab retains
+the original evaluation charts. **Importance** shows the top 20 encoded features
+for models exposing tree importance or coefficients. Older runs keep their saved
+diagnostics; a new training run is needed to populate the additional plots.
+
+**History** retains project runs. Standalone runs are available for the current
+workspace session. Group or temporal splits help when observations share an
+entity or depend on time. Use predictors that would be available at prediction
+time and check the displayed test coverage when interpreting the results.
+
+The model catalog includes **8 classification**, **10 regression** and **5
+clustering** choices. Select several models to compare them on the same split.
+
+| Model | Tasks | Configurable options |
+| --- | --- | --- |
+| Logistic Regression | Classification | Inverse regularization C |
+| Gaussian Naive Bayes | Classification | Variance smoothing |
+| Linear Regression | Regression | Fit intercept |
+| Ridge | Regression | Regularization alpha |
+| Lasso | Regression | Alpha, maximum iterations |
+| Elastic Net | Regression | Alpha, L1 ratio, maximum iterations |
+| Decision Tree | Classification, regression | Maximum depth, minimum samples per leaf |
+| Random Forest | Classification, regression | Trees, maximum depth |
+| Extra Trees | Classification, regression | Trees, maximum depth, minimum samples per leaf |
+| Gradient Boosting | Classification, regression | Estimators, depth, learning rate, training fraction per stage |
+| K-Nearest Neighbors | Classification, regression | Neighbors, uniform/distance weights, Euclidean/Manhattan distance |
+| Support Vector Classifier / Regressor | Classification / regression | C, linear/RBF/polynomial kernel, gamma, polynomial degree; epsilon for regression |
+| K-Means | Clustering | Clusters |
+| Gaussian Mixture | Clustering | Components |
+| Mini-Batch K-Means | Clustering | Clusters, batch size, maximum iterations |
+| Bisecting K-Means | Clustering | Clusters, bisection strategy, maximum iterations |
+| Mean Shift | Clustering | Bandwidth, binned seeds, maximum iterations |
+
+Numeric predictors are standardized for linear, neighbor, SVM and clustering
+models using training rows only. Neighbor counts cannot exceed training rows.
+Mean Shift discovers the cluster count; increase bandwidth if it finds more
+than the supported 20 clusters. Its bandwidth and the other clustering distances
+apply to the encoded, standardized features. See the
+[scikit-learn clustering documentation](https://scikit-learn.org/stable/modules/clustering.html)
+for the algorithms' behavior.
 
 ### Analyze your first file
 
@@ -77,6 +158,13 @@ their inputs for replay. The welcome screen lists your three recent projects,
 and Cassandra tries to reopen the last one at startup. Choose **Skip reopening**
 to start somewhere else.
 
+Use **Add quick source** in the sidebar to register a CSV without inspecting it,
+load a `.sql` query file into SQL Lab, or attach PostgreSQL and SQLite tables to
+the active project. A project is required for database sources. Attached tables
+start as references; Cassandra saves a local Parquet snapshot the first time you
+use one. Loading a query file only places its text in SQL Lab; it runs only when
+you start the query.
+
 To bring in database tables, select **Add database** in **Project data**. Connect
 to PostgreSQL or open a local SQLite file read-only, inspect its tables, and
 import the ones you need. Cassandra stores each imported table as a local
@@ -93,6 +181,7 @@ view. Cassandra parses the schema statements without executing the script.
 
 | If you want to… | Open |
 | --- | --- |
+| Add a CSV, load a SQL query, or attach database tables quickly | **Add quick source** in the sidebar. Database sources require a project and are snapshotted when first used. |
 | Import tables from PostgreSQL or SQLite into a project | **Project data → Add database**. Select tables to create local sources, then refresh a source when you need current database values. |
 | See tables and keys declared in a SQL script | Add a `.sql` file to **Project data**, then open its diagram in EDA. Cassandra reads schema declarations without running the script. |
 | See distributions, missing values or relationships between columns | **EDA**. Browse the data, expand its preview, select a range across pages, or build a chart with several series. |
@@ -297,6 +386,9 @@ selections, chart configuration and full-data relationship plots, scrollable
 SQL results, startup project restoration and contract discovery.
 The `2.1` release adds PostgreSQL and SQLite project sources, refreshable local
 table copies and entity diagrams parsed from SQL schema files.
+The `3.0.0` release adds quick CSV, SQL query and database sources; local
+machine-learning training, evaluation, diagnostic plots and model export; and a
+portable Windows package that includes its own Python runtime.
 
 ### Legacy Python edition
 

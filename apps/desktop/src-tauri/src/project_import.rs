@@ -145,6 +145,41 @@ pub fn start_database_import(
     )
 }
 
+#[derive(Deserialize)]
+pub struct QuickAttachRequest {
+    connection: DatabaseConnection,
+    tables: Vec<DatabaseTable>,
+    remember: bool,
+}
+
+#[tauri::command]
+pub fn start_database_attach(
+    path: PathBuf,
+    request: QuickAttachRequest,
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<String, IpcError> {
+    let service = state.app.clone();
+    let credentials = state.credentials.clone();
+    state
+        .jobs
+        .start(&app, "database_attach", "Adding SQL sources", move |_| {
+            let connection = request.connection.normalized()?;
+            let key = credential_key(&path, &connection)?;
+            let mut result =
+                service.add_quick_database_sources(&path, connection, request.tables)?;
+            if request.remember && !result.entries.is_empty() {
+                if let (Some(key), Some(password)) = (
+                    key.as_deref(),
+                    key.as_deref().and_then(|key| credentials.read(key)),
+                ) {
+                    remember_password(key, &password, &mut result.warnings);
+                }
+            }
+            to_value(result)
+        })
+}
+
 #[tauri::command]
 pub fn start_database_refresh(
     path: PathBuf,

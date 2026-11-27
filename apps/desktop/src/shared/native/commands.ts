@@ -4,6 +4,7 @@ import { getCurrentWebview, type DragDropEvent } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import * as D from "./decode";
 import type * as T from "./types";
+import type { MlRequest, MlScope } from "./mlTypes";
 
 async function call<T>(
   command: string,
@@ -114,6 +115,7 @@ export const native = {
       signal?.removeEventListener("abort", abort);
     }
   },
+  readSqlFile: (path: string) => call("read_sql_file", { path }, isString),
   readPipeline: (path: string) => call("read_pipeline", { path }, D.isPipeline),
   writePipeline: (path: string, config: T.PipelineConfig) =>
     invoke<void>("write_pipeline", { path, config }),
@@ -157,6 +159,17 @@ export const native = {
       { path, request: { connection, tables, connected, remember } },
       isString,
     ),
+  attachDatabase: (
+    path: string,
+    connection: T.DatabaseConnection,
+    tables: T.DatabaseTable[],
+    remember: boolean,
+  ) =>
+    call(
+      "start_database_attach",
+      { path, request: { connection, tables, remember } },
+      isString,
+    ),
   refreshDatabase: (
     path: string,
     id: string,
@@ -180,6 +193,19 @@ export const native = {
     invoke<void>("write_preferences", { preferences }),
   compare: (request: T.ComparisonRequest) =>
     call("start_comparison", { request }, isString),
+  mlCapabilities: () => call("get_ml_capabilities", {}, D.isMlCapabilities),
+  startMlTraining: (request: MlRequest, scope: MlScope) =>
+    call("start_ml_training", { request, scope }, isString),
+  mlHistory: (scope: MlScope) => call("list_ml_runs", { scope }, D.isMlHistory),
+  mlReport: (scope: MlScope, runId: string) =>
+    call("get_ml_run", { scope, runId }, D.isMlReport),
+  exportMlModel: (
+    scope: MlScope,
+    runId: string,
+    modelIndex: number,
+    output: string,
+  ) => invoke<void>("export_ml_model", { scope, runId, modelIndex, output }),
+  closeMlSession: (id: string) => invoke<void>("close_ml_session", { id }),
   exploreCatalog: (
     sources: T.CatalogEntry[],
     options: T.ExecutionOptions,

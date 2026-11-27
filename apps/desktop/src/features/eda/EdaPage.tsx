@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { BarChart3, FolderOpen, RefreshCw, Square } from "lucide-react";
+import { BarChart3, RefreshCw, Square } from "lucide-react";
 import type {
   CatalogEntry,
   DatasetSelection,
@@ -278,12 +278,6 @@ export function EdaPage({
               </button>
             </div>
           )}
-          <button
-            className="button secondary small"
-            onClick={() => void onOpen().catch(onError)}
-          >
-            <FolderOpen size={14} /> Open data
-          </button>
         </div>
       </div>
       <div

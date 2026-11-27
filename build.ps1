@@ -1,6 +1,9 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param()
+param(
+    [switch]$WithoutMl,
+    [string]$MlPython = 'python'
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -68,6 +71,34 @@ try {
             }
         }
         Write-Host "Built $destination"
+    }
+    if (-not $WithoutMl) {
+        $environment = Join-Path $PSScriptRoot 'target/ml-build-env'
+        $python = Join-Path $environment 'Scripts/python.exe'
+        if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+            Invoke-BuildCommand $MlPython @('-m', 'venv', $environment)
+        }
+        Invoke-BuildCommand $python @('-m', 'pip', 'install', '--only-binary=:all:', '-r', 'apps/ml-worker/requirements-build.txt')
+        Invoke-BuildCommand $python @('apps/ml-worker/build_worker.py', '--output', $binDirectory)
+        $archive = Join-Path $binDirectory 'cassandra-windows-x64.zip'
+        $staged = Join-Path $binDirectory "cassandra-windows-x64.$([Guid]::NewGuid().ToString('N')).zip"
+        try {
+            $contents = @(
+                (Join-Path $binDirectory 'cassandra-desktop.exe')
+                (Join-Path $binDirectory 'ml-worker')
+            )
+            Compress-Archive -LiteralPath $contents -DestinationPath $staged
+            if ([IO.File]::Exists($archive)) {
+                [IO.File]::Replace($staged, $archive, [NullString]::Value)
+            } else {
+                [IO.File]::Move($staged, $archive)
+            }
+        } finally {
+            if ([IO.File]::Exists($staged)) {
+                Remove-Item -LiteralPath $staged -Force
+            }
+        }
+        Write-Host "Built $archive"
     }
 } finally {
     Pop-Location

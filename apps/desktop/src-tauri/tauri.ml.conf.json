@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../../../target/ml-bundle/ml-worker/": "ml-worker/"
+    }
+  }
+}

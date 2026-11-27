@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
+  BrainCircuit,
   Database,
-  FolderOpen,
   GitBranch,
   ShieldCheck,
   TerminalSquare,
@@ -45,6 +45,7 @@ import type {
   QualityValidationInput,
 } from "../features/quality/qualityModel";
 import { ComparisonPage } from "../features/comparison/ComparisonPage";
+import { MlPage } from "../features/ml/MlPage";
 import { ProjectPage, RunDetails } from "../features/projects/ProjectPage";
 import {
   DatabaseDialog,
@@ -55,6 +56,7 @@ import { readRecentProjects } from "../features/projects/recentProjects";
 import { useRecentProjects } from "../features/projects/useRecentProjects";
 import { useProjectStartup } from "../features/projects/useProjectStartup";
 import { ImportSource } from "../features/catalog/ImportSource";
+import { QuickSourceDialog } from "../features/catalog/QuickSourceDialog";
 import { SourceCatalog } from "../features/catalog/SourceCatalog";
 import { sourceAlias } from "../features/catalog/sourceAlias";
 import {
@@ -76,6 +78,7 @@ import {
   isMetadata,
   isPlotRelationship,
   isSchemaGraph,
+  isDatabaseRefresh,
 } from "../shared/native/decode";
 import {
   defaultOptions,
@@ -129,6 +132,7 @@ import {
   writeStandaloneHistory,
 } from "../features/sql/queryHistory";
 import type { QueryHistoryEntry } from "../shared/native/types";
+import type { MlScope } from "../shared/native/mlTypes";
 
 type Page =
   | "Overview"
@@ -138,6 +142,7 @@ type Page =
   | "Pipelines"
   | "Convert"
   | "Compare"
+  | "Machine Learning"
   | "Record";
 const navigation = [
   { page: "Overview", icon: Database },
@@ -146,6 +151,7 @@ const navigation = [
   { page: "Data Quality", icon: ShieldCheck },
   { page: "Pipelines", icon: WorkflowIcon },
   { page: "Compare", icon: GitBranch },
+  { page: "Machine Learning", icon: BrainCircuit },
   { page: "Convert", icon: ArrowDownToLine },
   { page: "Record", icon: History },
 ] satisfies { page: Page; icon: typeof Database }[];
@@ -176,6 +182,8 @@ function Workbench({
   startupProject: string;
 }) {
   const [page, setPage] = useState<Page>("Overview");
+  const [mlVisited, setMlVisited] = useState(false);
+  const [mlSession, setMlSession] = useState(() => crypto.randomUUID());
   const { notifications, notify, dismiss, clear } = useNotifications();
   const onError = useCallback(
     (error: unknown) =>
@@ -211,6 +219,7 @@ function Workbench({
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]),
     [activeId, setActiveId] = useState(""),
     [metadata, setMetadata] = useState<Record<string, [string, string][]>>({});
+  const [quickSourceOpen, setQuickSourceOpen] = useState(false);
   const [sourceImport, setSourceImport] = useState<{
       path: string;
       destination: "EDA" | "SQL Lab" | "Single file";
@@ -354,6 +363,9 @@ function Workbench({
   const [databaseDialog, setDatabaseDialog] = useState<
     "add" | CatalogEntry | null
   >(null);
+  const [databaseMode, setDatabaseMode] = useState<"import" | "quick">(
+    "import",
+  );
   const databaseSessionUsed = useRef(false);
   const [databaseLastRead, setDatabaseLastRead] = useState<
     Record<string, number>
@@ -392,6 +404,81 @@ function Workbench({
       }),
     [workspaceAction],
   );
+  const addQuickCsv = () =>
+    safe(async () => {
+      const path = await chooseFile("Add quick CSV source", ["csv"]);
+      if (!path) return;
+      const existing = catalogRef.current.find((entry) => entry.path === path);
+      if (existing) {
+        setQuickSourceOpen(false);
+        notify({
+          type: "info",
+          title: "Source already added",
+          description: existing.alias,
+        });
+        return;
+      }
+      const base = sourceAlias(path);
+      let alias = base;
+      for (
+        let suffix = 2;
+        catalogRef.current.some(
+          (entry) => entry.alias.toLowerCase() === alias.toLowerCase(),
+        );
+        suffix++
+      )
+        alias = `${base}_${suffix}`;
+      const entry: CatalogEntry = {
+        id: crypto.randomUUID(),
+        alias,
+        path,
+        read_options: defaultReadOptions(),
+        fingerprint: null,
+      };
+      const nextCatalog = [...catalogRef.current, entry];
+      catalogRef.current = nextCatalog;
+      setCatalog(nextCatalog);
+      setTables((current) => [...current, entry.id]);
+      setSourceStates((current) => ({ ...current, [entry.id]: "available" }));
+      setIsSingleFile(false);
+      const currentProject = workspaceProject();
+      if (currentProject) {
+        await autosave.save({
+          ...currentProject,
+          catalog: nextCatalog,
+          workspace: currentProject.workspace
+            ? {
+                ...currentProject.workspace,
+                tables: [
+                  ...new Set([...currentProject.workspace.tables, entry.alias]),
+                ],
+              }
+            : currentProject.workspace,
+        });
+      }
+      setQuickSourceOpen(false);
+      notify({
+        type: "success",
+        title: "Quick source added",
+        description: `${alias} is registered. Its data will be read when you use it.`,
+      });
+    });
+  const addSqlQueryFile = () =>
+    safe(async () => {
+      const path = await chooseFile("Open SQL query file", ["sql"]);
+      if (!path) return;
+      const query = await native.readSqlFile(path);
+      setSql(query);
+      setSqlDocumentId("");
+      setProjectSqlDocumentId("");
+      setPage("SQL Lab");
+      setQuickSourceOpen(false);
+      notify({
+        type: "success",
+        title: "SQL query loaded",
+        description: `${path.split(/[\\/]/).pop() ?? "Query"} is ready in SQL Lab.`,
+      });
+    });
   useEffect(() => {
     let disposed = false;
     void native
@@ -625,6 +712,7 @@ function Workbench({
         }
         const snapshot = workspaceProject();
         if (snapshot) await autosave.save(snapshot);
+        await prepareDatabaseSources(paths);
         await run(
           owner,
           async () => {
@@ -966,6 +1054,7 @@ function Workbench({
   };
   const inspectCatalogSource = (entry: CatalogEntry, refresh = false) =>
     safe(async () => {
+      await prepareDatabaseSources([entry.path]);
       const source = await native.inspectSource(entry.path, entry.read_options);
       if (
         !catalogRef.current.some(
@@ -1112,6 +1201,7 @@ function Workbench({
       "validation",
       "conversion",
       "comparison",
+      "ml_training",
       "catalog",
       "density",
       "scatter",
@@ -1143,6 +1233,11 @@ function Workbench({
       ),
     );
     invalidateWorkflows();
+    if (mlVisited) {
+      void native.closeMlSession(mlSession).catch(onError);
+      setMlVisited(false);
+      setMlSession(crypto.randomUUID());
+    }
     eda.clear();
     sqlSession.clear();
     pipelineSession.clear();
@@ -1280,6 +1375,7 @@ function Workbench({
           invalidateWorkflows();
           setSourceImport(null);
           await settleAll();
+          if (mlVisited) await native.closeMlSession(mlSession);
           if (databaseSessionUsed.current) await native.clearDatabaseSession();
           if (saveFinalOutcome) {
             const outcomes = await Promise.all(
@@ -1483,6 +1579,25 @@ function Workbench({
       warnings,
     );
   };
+  const finishQuickDatabaseAdd = ({ entries, warnings }: DatabaseImport) => {
+    const nextCatalog = [...catalogRef.current, ...entries];
+    catalogRef.current = nextCatalog;
+    setCatalog(nextCatalog);
+    setTables((current) => [...current, ...entries.map((entry) => entry.id)]);
+    setSourceStates((current) => ({
+      ...current,
+      ...Object.fromEntries(entries.map((entry) => [entry.id, "available"])),
+    }));
+    setDatabaseDialog(null);
+    setDatabaseMode("import");
+    databaseNotice(
+      entries.length ? "Quick SQL sources added" : "No new SQL sources",
+      entries.length
+        ? `Registered ${entries.length} tables. Data loads when you use a table.`
+        : "Selected tables are already registered.",
+      warnings,
+    );
+  };
   const finishDatabaseRefresh = (
     entry: CatalogEntry,
     { fingerprint, warnings }: DatabaseRefresh,
@@ -1511,7 +1626,38 @@ function Workbench({
     setDatabaseDialog(null);
     databaseNotice("Database table refreshed", entry.alias, warnings);
   };
-  const showDatabaseDialog = (entry: "add" | CatalogEntry) =>
+  const prepareDatabaseSources = async (paths: string[]) => {
+    const root = projectPathRef.current;
+    const pending = catalogRef.current.filter(
+      (entry) =>
+        paths.includes(entry.path) &&
+        entry.database?.connected &&
+        databaseLastRead[entry.id] === undefined,
+    );
+    if (!pending.length) return;
+    if (!root) throw new Error("Open a project before using SQL sources.");
+    const current = workspaceProject();
+    if (current) await autosave.save(current);
+    for (const entry of pending) {
+      const result = await runProjectJob(
+        "database_refresh",
+        () => native.refreshDatabase(root, entry.id, null, false),
+        isDatabaseRefresh,
+      );
+      setDatabaseLastRead((value) => ({
+        ...value,
+        [entry.id]:
+          (result.fingerprint.modified_nanos ?? Date.now() * 1e6) / 1e6,
+      }));
+      setSourceStates((value) => ({ ...value, [entry.id]: "available" }));
+      if (result.warnings.length)
+        databaseNotice("SQL source loaded", entry.alias, result.warnings);
+    }
+  };
+  const showDatabaseDialog = (
+    entry: "add" | CatalogEntry,
+    mode: "import" | "quick" = "import",
+  ) =>
     safe(() =>
       workspaceAction(async () => {
         if (
@@ -1526,6 +1672,7 @@ function Workbench({
         await autosave.save();
         await autosave.drain();
         databaseSessionUsed.current = true;
+        setDatabaseMode(mode);
         setDatabaseDialog(entry);
       }),
     );
@@ -1627,6 +1774,7 @@ function Workbench({
       try {
         const current = workspaceProject();
         if (current) await autosave.save(current);
+        await prepareDatabaseSources(sources.map((source) => source.path));
         if (requests.current.get("catalog") !== generation) return;
         await run(
           "catalog",
@@ -1894,6 +2042,14 @@ function Workbench({
     });
 
   const [executionPage, setExecutionPage] = useState<Page | null>(null);
+  const mlStorage = project?.storage_mode ?? preferences.storage_mode;
+  const mlScope = useMemo<MlScope>(
+    () =>
+      projectPath
+        ? { kind: "project", path: projectPath, storage_mode: mlStorage }
+        : { kind: "session", id: mlSession },
+    [mlSession, mlStorage, projectPath],
+  );
   const isWorkflowPage =
     page !== "Overview" && page !== "EDA" && page !== "SQL Lab";
   const isProjectPage = project !== null && page === "Overview";
@@ -2169,7 +2325,11 @@ function Workbench({
   const fileMenuState: FileMenuState = {
     hasProject: project !== null,
     hasWorkspace: project !== null || catalog.length > 0,
-    busy: isWorkspaceBusy || sourceImport !== null || databaseDialog !== null,
+    busy:
+      isWorkspaceBusy ||
+      sourceImport !== null ||
+      databaseDialog !== null ||
+      quickSourceOpen,
   };
   const handleFileAction = (action: FileMenuAction) => {
     if (startupPending.current && action === "exit") skipStartup();
@@ -2177,7 +2337,8 @@ function Workbench({
       workspacePending.current ||
       startupPending.current ||
       sourceImport ||
-      databaseDialog
+      databaseDialog ||
+      quickSourceOpen
     )
       return;
     switch (action) {
@@ -2227,12 +2388,10 @@ function Workbench({
           <button
             className="new-dataset"
             disabled={isRestoringProject}
-            onClick={() =>
-              safe(() => chooseDataset(page === "SQL Lab" ? "SQL Lab" : "EDA"))
-            }
+            onClick={() => setQuickSourceOpen(true)}
           >
-            <FolderOpen size={16} />
-            Open dataset<kbd>Ctrl/⌘ O</kbd>
+            <Database size={16} />
+            Add quick source
           </button>
           <nav>
             {navigation.map(({ page: destination, icon: Icon }) => (
@@ -2243,6 +2402,7 @@ function Workbench({
                 onClick={() => {
                   if (destination === "EDA" && page !== "EDA")
                     setEdaNavigation({ section: "Overview" });
+                  if (destination === "Machine Learning") setMlVisited(true);
                   setPage(destination);
                 }}
               >
@@ -2265,15 +2425,19 @@ function Workbench({
           <header className="topbar">
             <strong>{page}</strong>
             <div className="workflow-header-actions">
-              {isWorkflowPage && page !== "Record" && (
-                <button
-                  className="button secondary small"
-                  aria-pressed={showExecution}
-                  onClick={() => setExecutionPage(showExecution ? null : page)}
-                >
-                  Execution
-                </button>
-              )}
+              {isWorkflowPage &&
+                page !== "Record" &&
+                page !== "Machine Learning" && (
+                  <button
+                    className="button secondary small"
+                    aria-pressed={showExecution}
+                    onClick={() =>
+                      setExecutionPage(showExecution ? null : page)
+                    }
+                  >
+                    Execution
+                  </button>
+                )}
               <span className="local-pill">Rust · Polars · Local only</span>
             </div>
           </header>
@@ -2290,6 +2454,35 @@ function Workbench({
                       : `page-content${!project && !catalog.length ? " welcome-page-content" : ""}`
             }
           >
+            {mlVisited && (
+              <div
+                className="ml-page-container"
+                hidden={page !== "Machine Learning"}
+              >
+                <MlPage
+                  key={mlSession}
+                  catalog={catalog}
+                  sourceStates={sourceStates}
+                  prepareSources={(entries) =>
+                    prepareDatabaseSources(entries.map((entry) => entry.path))
+                  }
+                  scope={mlScope}
+                  jobs={jobs}
+                  disabled={isWorkspaceBusy}
+                  runJob={(start, accept) =>
+                    run(
+                      "ml_training",
+                      async () => {
+                        const current = workspaceProject();
+                        if (current) await autosave.save(current);
+                        return start();
+                      },
+                      accept,
+                    )
+                  }
+                />
+              </div>
+            )}
             {page === "Overview" && !project && workspaceStart}
             {page === "Overview" &&
               (projectConfiguration ??
@@ -2563,7 +2756,7 @@ function Workbench({
                 onCancel={cancelJob}
               />
             )}
-            {isWorkflowPage && (
+            {isWorkflowPage && page !== "Machine Learning" && (
               <div
                 className="workflow-stack workflow-main"
                 hidden={showExecution}
@@ -2919,6 +3112,11 @@ function Workbench({
                         try {
                           const current = workspaceProject();
                           if (current) await autosave.save(current);
+                          await prepareDatabaseSources(
+                            [left, right].flatMap((input) =>
+                              input.kind === "source" ? [input.path] : [],
+                            ),
+                          );
                           if (requests.current.get("comparison") !== generation)
                             throw new SupersededRequest();
                           await run(
@@ -3057,13 +3255,27 @@ function Workbench({
             onClose={() => setSourceImport(null)}
           />
         )}
+        {quickSourceOpen && (
+          <QuickSourceDialog
+            canConnectDatabase={Boolean(projectPath)}
+            onCsv={addQuickCsv}
+            onSqlFile={addSqlQueryFile}
+            onSqlDatabase={() => {
+              setQuickSourceOpen(false);
+              showDatabaseDialog("add", "quick");
+            }}
+            onClose={() => setQuickSourceOpen(false)}
+          />
+        )}
         {databaseDialog && (
           <DatabaseDialog
             path={projectPath}
             source={databaseDialog === "add" ? null : databaseDialog}
+            mode={databaseMode}
             run={runProjectJob}
             cancel={cancel}
             onImport={finishDatabaseImport}
+            onQuickAdd={finishQuickDatabaseAdd}
             onRefresh={(result) => {
               if (databaseDialog !== "add")
                 finishDatabaseRefresh(databaseDialog, result);

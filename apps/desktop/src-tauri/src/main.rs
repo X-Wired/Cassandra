@@ -2,6 +2,7 @@
 
 mod file_menu;
 mod gate;
+mod ml;
 mod project_import;
 
 #[global_allocator]
@@ -20,6 +21,7 @@ use tauri::{AppHandle, Emitter, State};
 struct DesktopState {
     app: CassandraApp,
     jobs: JobManager,
+    ml: ml::MlState,
     credentials: project_import::Credentials,
 }
 
@@ -378,6 +380,29 @@ async fn inspect_source(
         .map_err(backend_error)
 }
 #[tauri::command]
+async fn read_sql_file(path: PathBuf) -> Result<String, IpcError> {
+    tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<String> {
+        if !path.is_absolute()
+            || !path
+                .extension()
+                .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("sql"))
+        {
+            anyhow::bail!("Select an absolute .sql file");
+        }
+        let metadata = fs::metadata(&path)?;
+        if !metadata.is_file() {
+            anyhow::bail!("The selected SQL path is not a file");
+        }
+        if metadata.len() > 10 * 1024 * 1024 {
+            anyhow::bail!("SQL query files must be 10 MiB or smaller");
+        }
+        Ok(fs::read_to_string(path)?)
+    })
+    .await
+    .map_err(display_error)?
+    .map_err(backend_error)
+}
+#[tauri::command]
 fn start_comparison(
     request: cassandra::app::comparison::ComparisonRequest,
     app: AppHandle,
@@ -679,12 +704,20 @@ fn main() {
             discover_project_sources,
             project_import::start_database_discovery,
             project_import::start_database_import,
+            project_import::start_database_attach,
             project_import::start_database_refresh,
             project_import::forget_database_password,
             project_import::clear_database_session,
             project_import::start_sql_schema,
             inspect_source,
+            read_sql_file,
             start_comparison,
+            ml::get_ml_capabilities,
+            ml::start_ml_training,
+            ml::list_ml_runs,
+            ml::get_ml_run,
+            ml::export_ml_model,
+            ml::close_ml_session,
             start_catalog_exploration,
             start_plot_density,
             start_scatter_plot,

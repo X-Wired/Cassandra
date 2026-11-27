@@ -35,6 +35,7 @@ pub mod comparison;
 pub mod contracts;
 pub mod database;
 mod exploration;
+pub mod ml;
 pub mod projects;
 pub mod relationships;
 pub mod scatter;
