@@ -3,6 +3,7 @@
 mod file_menu;
 mod gate;
 mod ml;
+mod neural;
 mod project_import;
 
 #[global_allocator]
@@ -22,6 +23,7 @@ struct DesktopState {
     app: CassandraApp,
     jobs: JobManager,
     ml: ml::MlState,
+    neural: neural::NeuralState,
     credentials: project_import::Credentials,
 }
 
@@ -718,6 +720,13 @@ fn main() {
             ml::get_ml_run,
             ml::export_ml_model,
             ml::close_ml_session,
+            neural::get_neural_capabilities,
+            neural::start_neural_training,
+            neural::start_neural_scoring,
+            neural::list_neural_runs,
+            neural::get_neural_run,
+            neural::export_neural_model,
+            neural::close_neural_session,
             start_catalog_exploration,
             start_plot_density,
             start_scatter_plot,

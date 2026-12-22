@@ -957,9 +957,10 @@ it("compares every dataset in Sample and Full and requests full density for the 
     .getAllByRole("button")
     .map((button) => button.textContent);
   expect(labels).not.toContain("Projects");
-  expect(labels.slice(-4)).toEqual([
+  expect(labels.slice(-5)).toEqual([
     "Compare",
     "Machine Learning",
+    "Neural Network Lab",
     "Convert",
     "Record",
   ]);
@@ -1044,11 +1045,13 @@ it("compares local files in one page, tracks cancellation by job ID and preserve
     (screen.getByRole("button", { name: "Comparing…" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  expect(native.compare).toHaveBeenCalledWith(
-    expect.objectContaining({
-      left: report.left_source,
-      right: report.right_source,
-    }),
+  await waitFor(() =>
+    expect(native.compare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        left: report.left_source,
+        right: report.right_source,
+      }),
+    ),
   );
   await act(async () => start.resolve("comparison-job"));
   fireEvent.click(

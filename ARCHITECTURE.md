@@ -560,6 +560,78 @@ test row. The browser only plots these saved arrays. Scatter plots are paged by
 six and separated from Diagnostics and Importance tabs, with a clear message for
 legacy runs that did not save the additional data.
 
+## Neural Network Lab
+
+Neural Network Lab is a separate desktop workflow for tabular classification
+and regression with dense, sequential networks. It owns its draft, history
+and model exports and uses the shared catalog and prepared database sources.
+Architecture edits layers and shows bounded weight maps for saved runs.
+Metrics renders bounded DTOs and labels sampled test predictions.
+
+The shared Rust application validates the frozen request and source fingerprint,
+projects selected columns to temporary Parquet, supervises one Python process,
+and publishes the report and model together. Both training features use the
+bounded JSON-line supervisor. Machine Learning uses its existing protocol, and
+the Lab has its own versioned messages. The two Lab workers share Python
+partitioning, preprocessing, batch ordering and evaluation. PyTorch and
+TensorFlow/Keras implement their own training and model serialization.
+Preprocessing fits only on training rows. The test partition is evaluated
+after training finishes.
+
+The Lab's Data menu can append K-means distances or one-hot memberships.
+Centroids fit on the standardized training predictors and are applied to
+validation and test as a fixed transform. Exports store the centroids and
+feature representation. The menu also configures hidden-layer dropout,
+kernel L2 and early stopping. Both workers use the shared validation-loss
+rule and restore the lowest-loss epoch before the final test evaluation.
+Dropout and L2 act during training. Reported losses describe predictive
+error. The worker advertises optional data techniques in its ready message
+and saved runs without these settings remain readable.
+
+The `get_neural_capabilities`, `start_neural_training`, `list_neural_runs`,
+`get_neural_run`, `export_neural_model` and `close_neural_session` commands are
+typed in the desktop native bridge. The `neural_training` job uses the shared
+queue and terminal reconciliation. A typed channel carries the effective device,
+partition summary and epoch metrics. Cancellation during training kills and
+waits for the worker. The report retains completed epochs already received.
+Queued cancellations can end before a report exists. Workspace transitions
+settle the Lab's jobs before closing the standalone session.
+Training has a 90-second start limit and then stops only a worker that sends
+no message for an hour, so long runs that keep reporting epochs continue.
+Machine Learning keeps its one-hour total limit. Neural workers use one CPU
+thread fewer than the machine has, up to 16; `CASSANDRA_NEURAL_THREADS`
+overrides that count. A saved run's **Reuse settings** action copies its
+request into the editable draft.
+
+Predictors may be numeric, boolean or text. Rust projects categorical and enum
+columns as strings and records which predictors are text. The shared Python
+encoder standardizes numeric predictors and one-hot encodes each text predictor
+over its 32 most frequent training values; missing, rare and unseen values
+encode as zeros. A run's preprocessing stores the categories aligned with the
+predictors, and Rust checks that they match the projected column kinds. The
+encoded input is capped at 512 columns so reports stay within the protocol
+frame.
+
+**Score** applies an opened run to another catalog source with the
+`start_neural_scoring` command and the `neural_scoring` job. Rust checks the
+run, the source fingerprint and catalog registration, and the predictor kinds,
+then copies the source to temporary Parquet with the saved model. The worker's
+`--predict` mode rebuilds the network on CPU, encodes each batch with the same
+encoder used in training, and writes every source column plus the prediction
+(and the class probability for classification). Rust validates the returned
+columns and row count and publishes the result as CSV or Parquet. Names that
+collide with source columns receive a numeric suffix.
+
+Reports and model artifacts belong to `runs/neural-network` in projects, using
+the project's source storage policy, or to the active standalone workspace.
+Reports are readable without Python. Exports include a PyTorch state dictionary
+or Keras model, architecture, input order, label order and preprocessing.
+In Windows x64, PyTorch validates CUDA with a compute test and Auto selects a
+validated device or CPU. The native Windows TensorFlow worker uses CPU.
+Each neural engine runs from an isolated CPython directory bundled with its
+wheels. This keeps the standard Windows DLL loader for the native libraries.
+Rust supervises each interpreter directly.
+
 ## Target architecture and incremental evolution
 
 ```mermaid

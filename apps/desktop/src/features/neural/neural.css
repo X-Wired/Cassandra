@@ -1,0 +1,284 @@
+.neural-page-container,
+.neural-inspector {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.neural-page-container[hidden] {
+  display: none;
+}
+
+.neural-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.neural-workbench .workflow-tab-panel {
+  overflow: auto;
+}
+
+.neural-workbench :is(p, figure, h3, dl, dd) {
+  margin: 0;
+}
+
+.neural-workbench small,
+.neural-workbench p,
+.neural-workbench dt {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.neural-workbench .neural-error {
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+.neural-settings-fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.neural-settings,
+.neural-history,
+.neural-metrics,
+.neural-evaluation,
+.neural-run-controls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 10px;
+}
+
+.neural-settings label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.neural-settings .neural-toggle {
+  flex-direction: row;
+  align-items: center;
+}
+
+.neural-inspector .workflow-tab-panel .workflow-tablist {
+  flex-wrap: wrap;
+}
+
+.neural-settings :is(select, input[type="number"]) {
+  width: 100%;
+  min-width: 0;
+}
+
+.neural-run-data dd {
+  overflow-wrap: anywhere;
+}
+
+.neural-settings .neural-column {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.neural-column-list {
+  max-height: 210px;
+  overflow: auto;
+}
+
+.neural-predictors {
+  margin: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+}
+
+.neural-numeric-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.neural-run-controls {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.neural-toolbar,
+.neural-run-buttons,
+.neural-layer-actions,
+.neural-node-list,
+.neural-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.neural-toolbar {
+  justify-content: space-between;
+}
+
+.neural-node-list [aria-pressed="true"],
+.neural-history [aria-pressed="true"] {
+  border-color: var(--purple);
+}
+
+.neural-history > button {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.neural-architecture {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.neural-graph {
+  flex: 1;
+  min-height: 170px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.neural-graph .react-flow__node-default {
+  width: 138px;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+}
+
+.neural-graph .react-flow__node.selected {
+  border-color: var(--purple);
+}
+
+.neural-graph .react-flow__edge-path {
+  stroke: var(--purple);
+  stroke-width: 1.5;
+}
+
+.neural-graph .react-flow__controls-button {
+  background: var(--panel2);
+  border-color: var(--line2);
+  color: var(--text);
+}
+
+.neural-layer-node {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+}
+
+.neural-units {
+  display: flex;
+  min-height: 6px;
+  gap: 3px;
+}
+
+.neural-units span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--purple);
+}
+
+.neural-weights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+}
+
+.neural-weights small {
+  display: block;
+}
+
+.neural-weight-map {
+  border-collapse: separate;
+  border-spacing: 1px;
+}
+
+.neural-weight-map td {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+}
+
+.neural-chart {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.neural-chart canvas {
+  display: block;
+  width: 100%;
+  height: 132px;
+}
+
+.neural-metric-table {
+  overflow-x: auto;
+}
+
+.neural-metric-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.neural-metric-table caption {
+  text-align: left;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.neural-metric-table :is(th, td) {
+  padding: 5px 8px;
+  border: 1px solid var(--line2);
+  text-align: right;
+}
+
+.neural-metric-table td[data-diagonal="true"] {
+  background: color-mix(in srgb, var(--green) 16%, var(--panel));
+}
+
+@media (max-width: 1160px) {
+  .neural-workbench {
+    gap: 8px;
+  }
+
+  .neural-inspector .workflow-tablist > button {
+    padding-inline: 7px;
+  }
+}

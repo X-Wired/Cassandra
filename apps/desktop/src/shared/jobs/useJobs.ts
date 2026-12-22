@@ -44,6 +44,7 @@ export function useJobs(onError: (error: unknown) => void) {
     return id ? native.close(id) : Promise.resolve();
   }, []);
   const starts = useRef(0);
+  const startingByOwner = useRef(new Map<string, number>());
   const prune = useCallback(() => {
     if (starts.current) return;
     const finished = [...latest.current.values()].filter(terminal);
@@ -150,11 +151,18 @@ export function useJobs(onError: (error: unknown) => void) {
       const generation = (generations.current.get(owner) ?? 0) + 1;
       generations.current.set(owner, generation);
       starts.current++;
+      startingByOwner.current.set(
+        owner,
+        (startingByOwner.current.get(owner) ?? 0) + 1,
+      );
       let id: string;
       try {
         id = await start();
       } finally {
         starts.current--;
+        const remaining = (startingByOwner.current.get(owner) ?? 1) - 1;
+        if (remaining) startingByOwner.current.set(owner, remaining);
+        else startingByOwner.current.delete(owner);
       }
       owners.current.set(id, { generation, accept });
       jobOwners.current.set(id, owner);
@@ -194,12 +202,27 @@ export function useJobs(onError: (error: unknown) => void) {
     }
     await Promise.all([...owners.current.keys()].map(retire));
   }, [retire]);
+  const settleOwner = useCallback(
+    async (owner: string) => {
+      supersede(owner);
+      while (startingByOwner.current.has(owner)) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      await Promise.all(
+        [...jobOwners.current]
+          .filter(([, jobOwner]) => jobOwner === owner)
+          .map(([id]) => retire(id)),
+      );
+    },
+    [retire, supersede],
+  );
   return {
     jobs,
     run,
     cancel,
     supersede,
     settleAll,
+    settleOwner,
     isActive: (owner: string) =>
       jobs.some(
         (job) => !terminal(job) && jobOwners.current.get(job.jobId) === owner,

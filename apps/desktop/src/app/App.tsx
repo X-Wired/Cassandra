@@ -10,6 +10,7 @@ import {
   Workflow as WorkflowIcon,
   ArrowDownToLine,
   History,
+  Network,
 } from "lucide-react";
 import { EdaPage, type EdaNavigation } from "../features/eda/EdaPage";
 import {
@@ -46,6 +47,7 @@ import type {
 } from "../features/quality/qualityModel";
 import { ComparisonPage } from "../features/comparison/ComparisonPage";
 import { MlPage } from "../features/ml/MlPage";
+import { NeuralPage } from "../features/neural/NeuralPage";
 import { ProjectPage, RunDetails } from "../features/projects/ProjectPage";
 import {
   DatabaseDialog,
@@ -133,6 +135,7 @@ import {
 } from "../features/sql/queryHistory";
 import type { QueryHistoryEntry } from "../shared/native/types";
 import type { MlScope } from "../shared/native/mlTypes";
+import { neuralNative, type NeuralScope } from "../shared/native/neural";
 
 type Page =
   | "Overview"
@@ -143,6 +146,7 @@ type Page =
   | "Convert"
   | "Compare"
   | "Machine Learning"
+  | "Neural Network Lab"
   | "Record";
 const navigation = [
   { page: "Overview", icon: Database },
@@ -152,6 +156,7 @@ const navigation = [
   { page: "Pipelines", icon: WorkflowIcon },
   { page: "Compare", icon: GitBranch },
   { page: "Machine Learning", icon: BrainCircuit },
+  { page: "Neural Network Lab", icon: Network },
   { page: "Convert", icon: ArrowDownToLine },
   { page: "Record", icon: History },
 ] satisfies { page: Page; icon: typeof Database }[];
@@ -184,6 +189,8 @@ function Workbench({
   const [page, setPage] = useState<Page>("Overview");
   const [mlVisited, setMlVisited] = useState(false);
   const [mlSession, setMlSession] = useState(() => crypto.randomUUID());
+  const [neuralVisited, setNeuralVisited] = useState(false);
+  const [neuralSession, setNeuralSession] = useState(() => crypto.randomUUID());
   const { notifications, notify, dismiss, clear } = useNotifications();
   const onError = useCallback(
     (error: unknown) =>
@@ -194,7 +201,7 @@ function Workbench({
       }),
     [notify],
   );
-  const { jobs, run, cancel, supersede, isActive, settleAll } =
+  const { jobs, run, cancel, supersede, isActive, settleAll, settleOwner } =
     useJobs(onError);
   const {
     projects: recentProjects,
@@ -961,6 +968,7 @@ function Workbench({
       };
       if (destination === "Single file") {
         await autosave.save();
+        if (neuralVisited) await settleNeuralWorkspace();
         restore("", null);
         setIsSingleFile(true);
         setCatalog([entry]);
@@ -1238,6 +1246,10 @@ function Workbench({
       setMlVisited(false);
       setMlSession(crypto.randomUUID());
     }
+    if (neuralVisited) {
+      setNeuralVisited(false);
+      setNeuralSession(crypto.randomUUID());
+    }
     eda.clear();
     sqlSession.clear();
     pipelineSession.clear();
@@ -1318,6 +1330,13 @@ function Workbench({
     }
   };
   restoreProject.current = restore;
+  const settleNeuralWorkspace = async () => {
+    await Promise.all([
+      settleOwner("neural_training"),
+      settleOwner("neural_scoring"),
+    ]);
+    await neuralNative.close(neuralSession);
+  };
   useEffect(() => {
     if (projectPath && project?.name)
       renameRecentProject(projectPath, project.name);
@@ -1330,13 +1349,12 @@ function Workbench({
         );
         if (path) {
           await autosave.save();
-          restore(
+          const loaded = await native.createProject(
             path,
-            await native.createProject(
-              path,
-              path.split(/[\\/]/).pop() || "Cassandra project",
-            ),
+            path.split(/[\\/]/).pop() || "Cassandra project",
           );
+          if (neuralVisited) await settleNeuralWorkspace();
+          restore(path, loaded);
         }
       }),
     );
@@ -1346,7 +1364,9 @@ function Workbench({
         const path = await chooseDirectory("Open project folder");
         if (path) {
           await autosave.save();
-          restore(path, await native.openProject(path));
+          const loaded = await native.openProject(path);
+          if (neuralVisited) await settleNeuralWorkspace();
+          restore(path, loaded);
         }
       }),
     );
@@ -1354,7 +1374,9 @@ function Workbench({
     safe(() =>
       workspaceAction(async () => {
         await autosave.save();
-        restore(path, await native.openProject(path));
+        const loaded = await native.openProject(path);
+        if (neuralVisited) await settleNeuralWorkspace();
+        restore(path, loaded);
       }),
     );
   const closeWorkspace = (exit = false) =>
@@ -1376,6 +1398,7 @@ function Workbench({
           setSourceImport(null);
           await settleAll();
           if (mlVisited) await native.closeMlSession(mlSession);
+          if (neuralVisited) await neuralNative.close(neuralSession);
           if (databaseSessionUsed.current) await native.clearDatabaseSession();
           if (saveFinalOutcome) {
             const outcomes = await Promise.all(
@@ -2042,14 +2065,23 @@ function Workbench({
     });
 
   const [executionPage, setExecutionPage] = useState<Page | null>(null);
-  const mlStorage = project?.storage_mode ?? preferences.storage_mode;
+  const trainingStorage = project?.storage_mode ?? preferences.storage_mode;
   const mlScope = useMemo<MlScope>(
     () =>
       projectPath
-        ? { kind: "project", path: projectPath, storage_mode: mlStorage }
+        ? { kind: "project", path: projectPath, storage_mode: trainingStorage }
         : { kind: "session", id: mlSession },
-    [mlSession, mlStorage, projectPath],
+    [mlSession, trainingStorage, projectPath],
   );
+  const neuralScope = useMemo<NeuralScope>(
+    () =>
+      projectPath
+        ? { kind: "project", path: projectPath, storage_mode: trainingStorage }
+        : { kind: "session", id: neuralSession },
+    [neuralSession, projectPath, trainingStorage],
+  );
+  const isTrainingPage =
+    page === "Machine Learning" || page === "Neural Network Lab";
   const isWorkflowPage =
     page !== "Overview" && page !== "EDA" && page !== "SQL Lab";
   const isProjectPage = project !== null && page === "Overview";
@@ -2403,6 +2435,8 @@ function Workbench({
                   if (destination === "EDA" && page !== "EDA")
                     setEdaNavigation({ section: "Overview" });
                   if (destination === "Machine Learning") setMlVisited(true);
+                  if (destination === "Neural Network Lab")
+                    setNeuralVisited(true);
                   setPage(destination);
                 }}
               >
@@ -2425,19 +2459,15 @@ function Workbench({
           <header className="topbar">
             <strong>{page}</strong>
             <div className="workflow-header-actions">
-              {isWorkflowPage &&
-                page !== "Record" &&
-                page !== "Machine Learning" && (
-                  <button
-                    className="button secondary small"
-                    aria-pressed={showExecution}
-                    onClick={() =>
-                      setExecutionPage(showExecution ? null : page)
-                    }
-                  >
-                    Execution
-                  </button>
-                )}
+              {isWorkflowPage && page !== "Record" && !isTrainingPage && (
+                <button
+                  className="button secondary small"
+                  aria-pressed={showExecution}
+                  onClick={() => setExecutionPage(showExecution ? null : page)}
+                >
+                  Execution
+                </button>
+              )}
               <span className="local-pill">Rust · Polars · Local only</span>
             </div>
           </header>
@@ -2454,6 +2484,44 @@ function Workbench({
                       : `page-content${!project && !catalog.length ? " welcome-page-content" : ""}`
             }
           >
+            {neuralVisited && (
+              <div
+                className="neural-page-container"
+                hidden={page !== "Neural Network Lab"}
+              >
+                <NeuralPage
+                  key={neuralSession}
+                  catalog={catalog}
+                  scope={neuralScope}
+                  disabled={isWorkspaceBusy}
+                  prepareSource={(entry) =>
+                    prepareDatabaseSources([entry.path])
+                  }
+                  runJob={(start, accept) =>
+                    run(
+                      "neural_training",
+                      async () => {
+                        const current = workspaceProject();
+                        if (current) await autosave.save(current);
+                        return start();
+                      },
+                      accept,
+                    )
+                  }
+                  runScoringJob={(start, accept) =>
+                    run(
+                      "neural_scoring",
+                      async () => {
+                        const current = workspaceProject();
+                        if (current) await autosave.save(current);
+                        return start();
+                      },
+                      accept,
+                    )
+                  }
+                />
+              </div>
+            )}
             {mlVisited && (
               <div
                 className="ml-page-container"
@@ -2756,7 +2824,7 @@ function Workbench({
                 onCancel={cancelJob}
               />
             )}
-            {isWorkflowPage && page !== "Machine Learning" && (
+            {isWorkflowPage && !isTrainingPage && (
               <div
                 className="workflow-stack workflow-main"
                 hidden={showExecution}

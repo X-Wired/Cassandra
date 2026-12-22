@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param(
     [switch]$WithoutMl,
-    [string]$MlPython = 'python'
+    [switch]$WithoutNeuralLab,
+    [string]$MlPython = 'python',
+    [string]$NeuralPython = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,25 +82,28 @@ try {
         }
         Invoke-BuildCommand $python @('-m', 'pip', 'install', '--only-binary=:all:', '-r', 'apps/ml-worker/requirements-build.txt')
         Invoke-BuildCommand $python @('apps/ml-worker/build_worker.py', '--output', $binDirectory)
-        $archive = Join-Path $binDirectory 'cassandra-windows-x64.zip'
-        $staged = Join-Path $binDirectory "cassandra-windows-x64.$([Guid]::NewGuid().ToString('N')).zip"
-        try {
-            $contents = @(
-                (Join-Path $binDirectory 'cassandra-desktop.exe')
-                (Join-Path $binDirectory 'ml-worker')
-            )
-            Compress-Archive -LiteralPath $contents -DestinationPath $staged
-            if ([IO.File]::Exists($archive)) {
-                [IO.File]::Replace($staged, $archive, [NullString]::Value)
-            } else {
-                [IO.File]::Move($staged, $archive)
-            }
-        } finally {
-            if ([IO.File]::Exists($staged)) {
-                Remove-Item -LiteralPath $staged -Force
+        if (-not $WithoutNeuralLab) {
+            foreach ($engine in @('pytorch', 'tensorflow')) {
+                $neuralEnvironment = Join-Path $PSScriptRoot "target/neural-build-$engine"
+                $neuralInterpreter = Join-Path $neuralEnvironment 'Scripts/python.exe'
+                if (-not (Test-Path -LiteralPath $neuralInterpreter -PathType Leaf)) {
+                    if ($NeuralPython) {
+                        Invoke-BuildCommand $NeuralPython @('-m', 'venv', $neuralEnvironment)
+                    } else {
+                        Invoke-BuildCommand 'py' @('-3.13', '-m', 'venv', $neuralEnvironment)
+                    }
+                }
+                Invoke-BuildCommand $neuralInterpreter @(
+                    '-m', 'pip', 'install', '--only-binary=:all:', '-r', "apps/neural-worker/requirements-$engine.txt"
+                )
+                Invoke-BuildCommand $neuralInterpreter @('apps/neural-worker/build_worker.py', $engine, '--output', $binDirectory)
             }
         }
-        Write-Host "Built $archive"
+        $packageArguments = @('apps/neural-worker/package_windows.py', $binDirectory)
+        if ($WithoutNeuralLab) {
+            $packageArguments += '--without-neural'
+        }
+        Invoke-BuildCommand $python $packageArguments
     }
 } finally {
     Pop-Location

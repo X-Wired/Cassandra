@@ -9,7 +9,7 @@ pub enum ParseErrors {
     Tolerant,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SourceReadOptions {
     pub sheet: Option<String>,

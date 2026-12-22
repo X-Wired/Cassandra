@@ -96,6 +96,35 @@ it("settles an in-flight start and releases its result before closing the worksp
   expect(errors).not.toHaveBeenCalled();
 });
 
+it("settles pending neural jobs without retiring unrelated work", async () => {
+  const start = deferred<string>();
+  const trained = vi.fn();
+  const queried = vi.fn();
+  const { result } = renderHook(() => useJobs(vi.fn()));
+  await act(async () => {
+    await result.current.run("query", async () => "query-1", queried);
+    const pending = result.current.run(
+      "neural_training",
+      () => start.promise,
+      trained,
+    );
+    const closing = result.current.settleOwner("neural_training");
+    vi.mocked(native.getJob).mockResolvedValue(makeJob("train-1", "running"));
+    vi.mocked(native.cancel).mockImplementationOnce(async () => {
+      vi.mocked(native.getJob).mockResolvedValue(
+        makeJob("train-1", "cancelled"),
+      );
+    });
+    start.resolve("train-1");
+    await Promise.all([pending, closing]);
+  });
+  expect(native.cancel).toHaveBeenCalledTimes(1);
+  expect(native.cancel).toHaveBeenCalledWith("train-1");
+  expect(trained).not.toHaveBeenCalled();
+  act(() => emit(makeJob("query-1")));
+  expect(queried).toHaveBeenCalledTimes(1);
+});
+
 it("ignores job events from a previous workspace", async () => {
   const { result } = renderHook(() => useJobs(vi.fn()));
   act(() => emit(makeJob("previous-workspace")));

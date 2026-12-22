@@ -1,15 +1,6 @@
 use super::*;
-use std::{
-    io::{BufRead, Read},
-    process::{Child, Command, Stdio},
-    sync::mpsc::{RecvTimeoutError, sync_channel},
-    thread,
-    time::{Duration, Instant},
-};
-
-const MAX_FRAME: usize = 1024 * 1024;
-const START_TIMEOUT: Duration = Duration::from_secs(30);
-const TRAIN_TIMEOUT: Duration = Duration::from_secs(3600);
+use crate::app::python_worker::{self, MAX_FRAME, RunLimit, Timeouts};
+use std::time::Duration;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -36,16 +27,6 @@ enum Message {
 enum Stage {
     Fitting,
     Evaluating,
-}
-
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        if self.0.try_wait().ok().flatten().is_none() {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
 }
 
 pub(super) fn probe(executable: &Path) -> Result<()> {
@@ -247,139 +228,54 @@ fn exchange(
         executable.is_absolute() && executable.is_file(),
         "The local ML service is missing. Install the Cassandra package with Machine Learning."
     );
-    let mut command = Command::new(executable);
-    command
-        .arg(if train.is_some() {
-            "--train"
-        } else {
-            "--probe"
-        })
-        .stdin(if train.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .env_remove("PYTHONPATH")
-        .env_remove("PYTHONHOME");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-    }
-    if let Some((ctx, _, _)) = &train {
-        command.current_dir(&ctx.workspace.path);
-        ctx.check()?;
-    }
-    let mut worker = Worker(command.spawn().context("Starting the local ML service")?);
-    let stdout = worker
-        .0
-        .stdout
-        .take()
-        .context("Opening the ML response pipe")?;
-    let (tx, rx) = sync_channel(8);
-    thread::Builder::new()
-        .name("ml-responses".into())
-        .spawn(move || {
-            let mut reader = BufReader::new(stdout);
-            loop {
-                let mut line = Vec::new();
-                let message = match (&mut reader)
-                    .take((MAX_FRAME + 1) as u64)
-                    .read_until(b'\n', &mut line)
-                {
-                    Ok(0) => break,
-                    Ok(size) if size <= MAX_FRAME && line.ends_with(b"\n") => {
-                        serde_json::from_slice::<Message>(&line)
-                            .context("Invalid response from the ML service")
-                    }
-                    _ => Err(anyhow::anyhow!(
-                        "The ML service sent a truncated or oversized response"
-                    )),
-                };
-                let failed = message.is_err();
-                if tx.send(message).is_err() || failed {
-                    break;
-                }
-            }
-        })?;
-    let (ctx, model_count) = if let Some((ctx, bytes, model_count)) = train {
-        let mut stdin = worker
-            .0
-            .stdin
-            .take()
-            .context("Opening the ML request pipe")?;
-        thread::Builder::new()
-            .name("ml-request".into())
-            .spawn(move || {
-                let _ = stdin.write_all(&bytes);
-            })?;
-        (Some(ctx), model_count)
-    } else {
-        (None, 0)
-    };
-
-    let started = Instant::now();
+    let model_count = train.as_ref().map_or(0, |(_, _, count)| *count);
+    let training_input = train.map(|(ctx, bytes, _)| (ctx, "--train", bytes));
     let mut versions = None;
     let mut training = None;
-    loop {
-        if let Some(ctx) = ctx {
-            ctx.check()?;
-        }
-        let timeout = if versions.is_none() || ctx.is_none() {
-            START_TIMEOUT
-        } else {
-            TRAIN_TIMEOUT
-        };
-        ensure!(
-            started.elapsed() < timeout,
-            "The local ML service timed out"
-        );
-        match rx.recv_timeout(Duration::from_millis(100)) {
-            Ok(Ok(Message::Ready {
-                protocol,
-                versions: found,
-            })) => {
-                ensure!(
-                    protocol == PROTOCOL && versions.is_none(),
-                    "Incompatible ML service protocol"
-                );
-                versions = Some(found);
-            }
-            Ok(Ok(Message::Progress { stage, model_index })) => {
-                ensure!(
-                    versions.is_some() && model_index < model_count && training.is_none(),
-                    "Invalid ML progress"
-                );
-                let stage = match stage {
-                    Stage::Fitting => "fitting",
-                    Stage::Evaluating => "evaluating",
-                };
-                progress(stage, Some(model_index));
-            }
-            Ok(Ok(Message::Result { training: result })) => {
-                ensure!(
-                    versions.is_some() && ctx.is_some() && training.is_none(),
-                    "Unexpected ML result"
-                );
-                training = Some(result);
-            }
-            Ok(Ok(Message::Error { message })) => bail!("ML service: {message}"),
-            Ok(Err(error)) => return Err(error),
-            Err(RecvTimeoutError::Timeout) => continue,
-            Err(RecvTimeoutError::Disconnected) => {
-                if let Some(status) = worker.0.try_wait()? {
+    python_worker::exchange(
+        executable,
+        None,
+        training_input,
+        Timeouts {
+            start: Duration::from_secs(30),
+            run: RunLimit::Total(Duration::from_secs(3600)),
+        },
+        "ML service",
+        |message| {
+            match message {
+                Message::Ready {
+                    protocol,
+                    versions: found,
+                } => {
                     ensure!(
-                        status.success(),
-                        "The local ML service exited unexpectedly ({status})"
+                        protocol == PROTOCOL && versions.is_none(),
+                        "Incompatible ML service protocol"
                     );
-                    break;
+                    versions = Some(found);
                 }
-                thread::sleep(Duration::from_millis(25));
+                Message::Progress { stage, model_index } => {
+                    ensure!(
+                        versions.is_some() && model_index < model_count && training.is_none(),
+                        "Invalid ML progress"
+                    );
+                    let stage = match stage {
+                        Stage::Fitting => "fitting",
+                        Stage::Evaluating => "evaluating",
+                    };
+                    progress(stage, Some(model_index));
+                }
+                Message::Result { training: result } => {
+                    ensure!(
+                        versions.is_some() && model_count != 0 && training.is_none(),
+                        "Unexpected ML result"
+                    );
+                    training = Some(result);
+                }
+                Message::Error { message } => bail!("ML service: {message}"),
             }
-        }
-    }
+            Ok(versions.is_some())
+        },
+    )?;
     Ok((
         versions.context("The local ML service did not report its protocol version")?,
         training,

@@ -1,6 +1,6 @@
 import type * as T from "./types";
 import type * as Ml from "./mlTypes";
-import { isMlAlgorithm, isMlModel } from "./mlModels";
+import { isMlAlgorithm, isMlModel } from "./mlModels.ts";
 export const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === "string";
